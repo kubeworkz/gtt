@@ -1,0 +1,317 @@
+library (asap5_sram_tt) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  pulling_resistance_unit : "1kohm";
+  capacitive_load_unit (1, pf);
+  nom_process : 5;
+  nom_temperature : 25;
+  nom_voltage : 0.7;
+  operating_conditions (tt) {
+    process : 1;
+    temperature : 25;
+    voltage : 0.7;
+  }
+  default_operating_conditions : tt;
+  type (bus32) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 32;
+    bit_from : 31;
+    bit_to : 0;
+    downto : true;
+  }
+  type (bus10) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 10;
+    bit_from : 9;
+    bit_to : 0;
+    downto : true;
+  }
+  type (bus9) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 9;
+    bit_from : 8;
+    bit_to : 0;
+    downto : true;
+  }
+  lu_table_template (delay_template_2x2) {
+    variable_1 : input_net_transition;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("0.005, 0.100");
+    index_2 ("0.001, 0.050");
+  }
+  lu_table_template (constraint_template_2x2) {
+    variable_1 : related_pin_transition;
+    variable_2 : constrained_pin_transition;
+    index_1 ("0.005, 0.100");
+    index_2 ("0.005, 0.100");
+  }
+
+  cell (sram_1024x32) {
+    area : 484.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 0.0030;
+      max_transition : 0.20;
+    }
+    pin (en) {
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    pin (we) {
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (addr) {
+      bus_type : bus10;
+      direction : input;
+      capacitance : 0.0008;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (wdata) {
+      bus_type : bus32;
+      direction : input;
+      capacitance : 0.0008;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (rdata) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : rising_edge;
+        cell_rise (delay_template_2x2) {
+          values ("0.1800, 0.2400", "0.1950, 0.2600");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.1700, 0.2300", "0.1850, 0.2500");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0500, 0.0800", "0.0580, 0.0920");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0480, 0.0780", "0.0560, 0.0900");
+        }
+      }
+    }
+  }
+  cell (sram_512x32) {
+    area : 352.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 0.0030;
+      max_transition : 0.20;
+    }
+    pin (en) {
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    pin (we) {
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (addr) {
+      bus_type : bus9;
+      direction : input;
+      capacitance : 0.0008;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (wdata) {
+      bus_type : bus32;
+      direction : input;
+      capacitance : 0.0008;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0600, 0.0700", "0.0650, 0.0750");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0150, 0.0170", "0.0160, 0.0180");
+        }
+      }    }
+    bus (rdata) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "clk";
+        timing_type : rising_edge;
+        cell_rise (delay_template_2x2) {
+          values ("0.1800, 0.2400", "0.1950, 0.2600");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.1700, 0.2300", "0.1850, 0.2500");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0500, 0.0800", "0.0580, 0.0920");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0480, 0.0780", "0.0560, 0.0900");
+        }
+      }
+    }
+  }
+}

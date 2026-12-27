@@ -1,0 +1,807 @@
+library (asap5_cells_tt) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  pulling_resistance_unit : "1kohm";
+  capacitive_load_unit (1, pf);
+  nom_process : 5;
+  nom_temperature : 25;
+  nom_voltage : 0.7;
+  slew_upper_threshold_pct_rise : 80;
+  slew_lower_threshold_pct_rise : 20;
+  slew_upper_threshold_pct_fall : 80;
+  slew_lower_threshold_pct_fall : 20;
+  input_threshold_pct_rise : 50;
+  input_threshold_pct_fall : 50;
+  output_threshold_pct_rise : 50;
+  output_threshold_pct_fall : 50;
+
+  operating_conditions (tt) {
+    process : 1;
+    temperature : 25;
+    voltage : 0.7;
+  }
+  default_operating_conditions : tt;
+
+  lu_table_template (delay_template_2x2) {
+    variable_1 : input_net_transition;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("0.005, 0.100");
+    index_2 ("0.001, 0.050");
+  }
+  lu_table_template (constraint_template_2x2) {
+    variable_1 : related_pin_transition;
+    variable_2 : constrained_pin_transition;
+    index_1 ("0.005, 0.100");
+    index_2 ("0.005, 0.100");
+  }
+
+  cell (INVx1_ASAP5_65t_R) {
+    area : 0.1768;
+    cell_leakage_power : 3.54;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!A";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0100, 0.0190",
+                  "0.0135, 0.0260");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0105, 0.0200",
+                  "0.0142, 0.0275");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0065, 0.0105",
+                  "0.0080, 0.0135");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0070, 0.0110",
+                  "0.0086, 0.0142");
+        }
+      }
+    }
+  }
+  cell (BUFx2_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "A";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : positive_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0140, 0.0266",
+                  "0.0189, 0.0364");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0147, 0.0280",
+                  "0.0199, 0.0385");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0091, 0.0147",
+                  "0.0112, 0.0189");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0098, 0.0154",
+                  "0.0120, 0.0199");
+        }
+      }
+    }
+  }
+  cell (NAND2xp5_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!(A&B)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0140, 0.0266",
+                  "0.0189, 0.0364");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0147, 0.0280",
+                  "0.0199, 0.0385");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0091, 0.0147",
+                  "0.0112, 0.0189");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0098, 0.0154",
+                  "0.0120, 0.0199");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0160, 0.0304",
+                  "0.0216, 0.0416");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0168, 0.0320",
+                  "0.0227, 0.0440");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0104, 0.0168",
+                  "0.0128, 0.0216");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0112, 0.0176",
+                  "0.0138, 0.0227");
+        }
+      }
+    }
+  }
+  cell (NOR2xp33_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!(A|B)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0160, 0.0304",
+                  "0.0216, 0.0416");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0168, 0.0320",
+                  "0.0227, 0.0440");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0104, 0.0168",
+                  "0.0128, 0.0216");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0112, 0.0176",
+                  "0.0138, 0.0227");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0180, 0.0342",
+                  "0.0243, 0.0468");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0189, 0.0360",
+                  "0.0256, 0.0495");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0117, 0.0189",
+                  "0.0144, 0.0243");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0126, 0.0198",
+                  "0.0155, 0.0256");
+        }
+      }
+    }
+  }
+  cell (AND2x1_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "A&B";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : positive_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0180, 0.0342",
+                  "0.0243, 0.0468");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0189, 0.0360",
+                  "0.0256, 0.0495");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0117, 0.0189",
+                  "0.0144, 0.0243");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0126, 0.0198",
+                  "0.0155, 0.0256");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : positive_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0200, 0.0380",
+                  "0.0270, 0.0520");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0210, 0.0400",
+                  "0.0284, 0.0550");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0130, 0.0210",
+                  "0.0160, 0.0270");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0140, 0.0220",
+                  "0.0172, 0.0284");
+        }
+      }
+    }
+  }
+  cell (OR2x1_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "A|B";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : positive_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0200, 0.0380",
+                  "0.0270, 0.0520");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0210, 0.0400",
+                  "0.0284, 0.0550");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0130, 0.0210",
+                  "0.0160, 0.0270");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0140, 0.0220",
+                  "0.0172, 0.0284");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : positive_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0220, 0.0418",
+                  "0.0297, 0.0572");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0231, 0.0440",
+                  "0.0312, 0.0605");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0143, 0.0231",
+                  "0.0176, 0.0297");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0154, 0.0242",
+                  "0.0189, 0.0312");
+        }
+      }
+    }
+  }
+  cell (XOR2x1_ASAP5_65t_R) {
+    area : 0.5304;
+    cell_leakage_power : 10.61;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "A^B";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0260, 0.0494",
+                  "0.0351, 0.0676");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0273, 0.0520",
+                  "0.0369, 0.0715");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0169, 0.0273",
+                  "0.0208, 0.0351");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0182, 0.0286",
+                  "0.0224, 0.0369");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0280, 0.0532",
+                  "0.0378, 0.0728");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0294, 0.0560",
+                  "0.0398, 0.0770");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0182, 0.0294",
+                  "0.0224, 0.0378");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0196, 0.0308",
+                  "0.0241, 0.0398");
+        }
+      }
+    }
+  }
+  cell (XNOR2x1_ASAP5_65t_R) {
+    area : 0.5304;
+    cell_leakage_power : 10.61;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!(A^B)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0280, 0.0532",
+                  "0.0378, 0.0728");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0294, 0.0560",
+                  "0.0398, 0.0770");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0182, 0.0294",
+                  "0.0224, 0.0378");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0196, 0.0308",
+                  "0.0241, 0.0398");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0300, 0.0570",
+                  "0.0405, 0.0780");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0315, 0.0600",
+                  "0.0426, 0.0825");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0195, 0.0315",
+                  "0.0240, 0.0405");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0210, 0.0330",
+                  "0.0258, 0.0426");
+        }
+      }
+    }
+  }
+  cell (MUX2x1_ASAP5_65t_R) {
+    area : 0.5304;
+    cell_leakage_power : 10.61;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (S) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "(!S&A)|(S&B)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0220, 0.0418",
+                  "0.0297, 0.0572");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0231, 0.0440",
+                  "0.0312, 0.0605");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0143, 0.0231",
+                  "0.0176, 0.0297");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0154, 0.0242",
+                  "0.0189, 0.0312");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0240, 0.0456",
+                  "0.0324, 0.0624");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0252, 0.0480",
+                  "0.0341, 0.0660");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0156, 0.0252",
+                  "0.0192, 0.0324");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0168, 0.0264",
+                  "0.0206, 0.0341");
+        }
+      }
+      timing () {
+        related_pin : "S";
+        timing_sense : non_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0260, 0.0494",
+                  "0.0351, 0.0676");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0273, 0.0520",
+                  "0.0369, 0.0715");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0169, 0.0273",
+                  "0.0208, 0.0351");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0182, 0.0286",
+                  "0.0224, 0.0369");
+        }
+      }
+    }
+  }
+  cell (AOI21x1_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (C) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!((A&B)|C)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0170, 0.0323",
+                  "0.0230, 0.0442");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0179, 0.0340",
+                  "0.0241, 0.0467");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0111, 0.0179",
+                  "0.0136, 0.0230");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0119, 0.0187",
+                  "0.0146, 0.0241");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0190, 0.0361",
+                  "0.0257, 0.0494");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0200, 0.0380",
+                  "0.0270, 0.0523");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0124, 0.0200",
+                  "0.0152, 0.0257");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0133, 0.0209",
+                  "0.0163, 0.0270");
+        }
+      }
+      timing () {
+        related_pin : "C";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0210, 0.0399",
+                  "0.0284, 0.0546");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0221, 0.0420",
+                  "0.0298, 0.0578");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0137, 0.0221",
+                  "0.0168, 0.0284");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0147, 0.0231",
+                  "0.0181, 0.0298");
+        }
+      }
+    }
+  }
+  cell (OAI21x1_ASAP5_65t_R) {
+    area : 0.3536;
+    cell_leakage_power : 7.07;
+    pin (A) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (B) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (C) {
+      direction : input;
+      capacitance : 0.00120;
+      max_transition : 0.20;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!((A|B)&C)";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0190, 0.0361",
+                  "0.0257, 0.0494");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0199, 0.0380",
+                  "0.0270, 0.0522");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0123, 0.0199",
+                  "0.0152, 0.0257");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0133, 0.0209",
+                  "0.0163, 0.0270");
+        }
+      }
+      timing () {
+        related_pin : "B";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0210, 0.0399",
+                  "0.0284, 0.0546");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0221, 0.0420",
+                  "0.0298, 0.0577");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0136, 0.0221",
+                  "0.0168, 0.0284");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0147, 0.0231",
+                  "0.0181, 0.0298");
+        }
+      }
+      timing () {
+        related_pin : "C";
+        timing_sense : negative_unate;
+        cell_rise (delay_template_2x2) {
+          values ("0.0230, 0.0437",
+                  "0.0311, 0.0598");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0242, 0.0460",
+                  "0.0327, 0.0633");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0149, 0.0242",
+                  "0.0184, 0.0311");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0161, 0.0253",
+                  "0.0198, 0.0327");
+        }
+      }
+    }
+  }
+  cell (TIEHI_ASAP5_65t_R) {
+    area : 0.1768;
+    cell_leakage_power : 3.54;
+    pin (Y) {
+      direction : output;
+      function : "1";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+    }
+  }
+  cell (TIELO_ASAP5_65t_R) {
+    area : 0.1768;
+    cell_leakage_power : 3.54;
+    pin (Y) {
+      direction : output;
+      function : "0";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+    }
+  }
+  cell (DFFHQNx1_ASAP5_65t_R) {
+    area : 1.4144;
+    cell_leakage_power : 42.43;
+    ff (IQ, IQN) {
+      clocked_on : "CK";
+      next_state : "D";
+    }
+    pin (CK) {
+      direction : input;
+      clock : true;
+      capacitance : 0.0015;
+      max_transition : 0.20;
+    }
+    pin (D) {
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "CK";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0400, 0.0500", "0.0450, 0.0550");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0400, 0.0500", "0.0450, 0.0550");
+        }
+      }
+      timing () {
+        related_pin : "CK";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("0.0100, 0.0120", "0.0110, 0.0130");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("0.0100, 0.0120", "0.0110, 0.0130");
+        }
+      }
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      max_capacitance : 0.050;
+      max_transition : 0.20;
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (delay_template_2x2) {
+          values ("0.0400, 0.0900", "0.0500, 0.1200");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("0.0380, 0.0850", "0.0480, 0.1150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("0.0200, 0.0400", "0.0280, 0.0550");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("0.0190, 0.0380", "0.0270, 0.0520");
+        }
+      }
+    }
+  }
+}

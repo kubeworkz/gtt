@@ -1,0 +1,1520 @@
+
+==========================================================================
+resizer report_tns
+--------------------------------------------------------------------------
+tns max 0.00
+
+==========================================================================
+resizer report_wns
+--------------------------------------------------------------------------
+wns max 0.00
+
+==========================================================================
+resizer report_worst_slack
+--------------------------------------------------------------------------
+worst slack max 1897.03
+
+==========================================================================
+resizer report_clock_min_period
+--------------------------------------------------------------------------
+clk period_min = 102.97 fmax = 9.71
+
+==========================================================================
+resizer report_checks -path_delay min
+--------------------------------------------------------------------------
+Startpoint: count[3]$_SDFFE_PP0P_
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: count[4]$_SDFFE_PP0P_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+
+Fanout     Cap    Slew   Delay    Time   Description
+-----------------------------------------------------------------------------
+                  0.00    0.00    0.00   clock clk (rise edge)
+                          0.00    0.00   clock network delay (ideal)
+                  0.00    0.00    0.00 ^ count[3]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+     1    0.04    0.04    0.08    0.08 ^ count[3]$_SDFFE_PP0P_/Q (DFFHQNx1_ASAP5_65t_R)
+                                         net6 (net)
+                  0.04    0.00    0.08 ^ wire648/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05    0.13 ^ wire648/Y (BUFx2_ASAP5_65t_R)
+                                         net648 (net)
+                  0.05    0.01    0.14 ^ wire386/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03    0.17 ^ wire386/Y (BUFx2_ASAP5_65t_R)
+                                         net386 (net)
+                  0.02    0.00    0.17 ^ wire641/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.04    0.05    0.22 ^ wire641/Y (BUFx2_ASAP5_65t_R)
+                                         net641 (net)
+                  0.05    0.01    0.23 ^ wire152/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03    0.26 ^ wire152/Y (BUFx2_ASAP5_65t_R)
+                                         net152 (net)
+                  0.02    0.00    0.27 ^ wire636/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.04    0.05    0.31 ^ wire636/Y (BUFx2_ASAP5_65t_R)
+                                         net636 (net)
+                  0.05    0.01    0.32 ^ wire375/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03    0.35 ^ wire375/Y (BUFx2_ASAP5_65t_R)
+                                         net375 (net)
+                  0.02    0.00    0.35 ^ wire626/A (BUFx2_ASAP5_65t_R)
+     2    0.15    0.05    0.04    0.40 ^ wire626/Y (BUFx2_ASAP5_65t_R)
+                                         net626 (net)
+                  0.05    0.01    0.41 ^ _49_/A (AND2x1_ASAP5_65t_R)
+     1    0.03    0.02    0.03    0.44 ^ _49_/Y (AND2x1_ASAP5_65t_R)
+                                         _22_ (net)
+                  0.02    0.00    0.44 ^ _50_/S (MUX2x1_ASAP5_65t_R)
+     1    0.01    0.02    0.03    0.47 ^ _50_/Y (MUX2x1_ASAP5_65t_R)
+                                         _02_ (net)
+                  0.02    0.00    0.47 ^ count[4]$_SDFFE_PP0P_/D (DFFHQNx1_ASAP5_65t_R)
+                                  0.47   data arrival time
+
+                  0.00    0.00    0.00   clock clk (rise edge)
+                          0.00    0.00   clock network delay (ideal)
+                          0.00    0.00   clock reconvergence pessimism
+                                  0.00 ^ count[4]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+                          0.01    0.01   library hold time
+                                  0.01   data required time
+-----------------------------------------------------------------------------
+                                  0.01   data required time
+                                 -0.47   data arrival time
+-----------------------------------------------------------------------------
+                                  0.46   slack (MET)
+
+
+
+==========================================================================
+resizer report_checks -path_delay max
+--------------------------------------------------------------------------
+Startpoint: en (input port clocked by clk)
+Endpoint: count[7]$_SDFFE_PP0P_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+Fanout     Cap    Slew   Delay    Time   Description
+-----------------------------------------------------------------------------
+                  0.00    0.00    0.00   clock clk (rise edge)
+                          0.00    0.00   clock network delay (ideal)
+                        100.00  100.00 v input external delay
+     1    0.38    0.00    0.00  100.00 v en (in)
+                                         en (net)
+                  0.09    0.05  100.05 v input1/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.08 v input1/Y (BUFx2_ASAP5_65t_R)
+                                         net1 (net)
+                  0.02    0.00  100.08 v wire407/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  100.11 v wire407/Y (BUFx2_ASAP5_65t_R)
+                                         net407 (net)
+                  0.02    0.00  100.11 v wire638/A (BUFx2_ASAP5_65t_R)
+     2    0.15    0.05    0.05  100.16 v wire638/Y (BUFx2_ASAP5_65t_R)
+                                         net638 (net)
+                  0.05    0.01  100.17 v _36_/A (AND2x1_ASAP5_65t_R)
+     2    0.04    0.02    0.04  100.21 v _36_/Y (AND2x1_ASAP5_65t_R)
+                                         _11_ (net)
+                  0.02    0.00  100.21 v wire49/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.23 v wire49/Y (BUFx2_ASAP5_65t_R)
+                                         net49 (net)
+                  0.01    0.00  100.23 v wire48/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.25 v wire48/Y (BUFx2_ASAP5_65t_R)
+                                         net48 (net)
+                  0.01    0.00  100.25 v wire47/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.26 v wire47/Y (BUFx2_ASAP5_65t_R)
+                                         net47 (net)
+                  0.01    0.00  100.26 v wire46/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.29 v wire46/Y (BUFx2_ASAP5_65t_R)
+                                         net46 (net)
+                  0.01    0.00  100.29 v _38_/A (AND2x1_ASAP5_65t_R)
+     1    0.01    0.02    0.02  100.31 v _38_/Y (AND2x1_ASAP5_65t_R)
+                                         _13_ (net)
+                  0.02    0.00  100.31 v wire34/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.33 v wire34/Y (BUFx2_ASAP5_65t_R)
+                                         net34 (net)
+                  0.01    0.00  100.33 v wire33/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  100.35 v wire33/Y (BUFx2_ASAP5_65t_R)
+                                         net33 (net)
+                  0.01    0.00  100.35 v wire224/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  100.37 v wire224/Y (BUFx2_ASAP5_65t_R)
+                                         net224 (net)
+                  0.01    0.00  100.37 v wire32/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.39 v wire32/Y (BUFx2_ASAP5_65t_R)
+                                         net32 (net)
+                  0.01    0.00  100.39 v wire223/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.42 v wire223/Y (BUFx2_ASAP5_65t_R)
+                                         net223 (net)
+                  0.01    0.00  100.42 v wire31/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  100.44 v wire31/Y (BUFx2_ASAP5_65t_R)
+                                         net31 (net)
+                  0.01    0.00  100.44 v wire222/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  100.47 v wire222/Y (BUFx2_ASAP5_65t_R)
+                                         net222 (net)
+                  0.02    0.00  100.47 v wire30/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  100.50 v wire30/Y (BUFx2_ASAP5_65t_R)
+                                         net30 (net)
+                  0.02    0.00  100.50 v wire515/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.55 v wire515/Y (BUFx2_ASAP5_65t_R)
+                                         net515 (net)
+                  0.05    0.01  100.56 v wire221/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  100.60 v wire221/Y (BUFx2_ASAP5_65t_R)
+                                         net221 (net)
+                  0.02    0.00  100.60 v wire512/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.65 v wire512/Y (BUFx2_ASAP5_65t_R)
+                                         net512 (net)
+                  0.05    0.01  100.66 v wire220/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  100.69 v wire220/Y (BUFx2_ASAP5_65t_R)
+                                         net220 (net)
+                  0.02    0.00  100.69 v wire509/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.74 v wire509/Y (BUFx2_ASAP5_65t_R)
+                                         net509 (net)
+                  0.05    0.01  100.75 v wire29/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.78 v wire29/Y (BUFx2_ASAP5_65t_R)
+                                         net29 (net)
+                  0.02    0.00  100.78 v wire508/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.83 v wire508/Y (BUFx2_ASAP5_65t_R)
+                                         net508 (net)
+                  0.05    0.01  100.84 v wire219/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.87 v wire219/Y (BUFx2_ASAP5_65t_R)
+                                         net219 (net)
+                  0.02    0.00  100.87 v wire504/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.92 v wire504/Y (BUFx2_ASAP5_65t_R)
+                                         net504 (net)
+                  0.05    0.01  100.93 v wire218/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.02    0.03  100.96 v wire218/Y (BUFx2_ASAP5_65t_R)
+                                         net218 (net)
+                  0.02    0.00  100.96 v wire499/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.00 v wire499/Y (BUFx2_ASAP5_65t_R)
+                                         net499 (net)
+                  0.05    0.01  101.02 v wire28/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.05 v wire28/Y (BUFx2_ASAP5_65t_R)
+                                         net28 (net)
+                  0.02    0.00  101.05 v wire490/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.09 v wire490/Y (BUFx2_ASAP5_65t_R)
+                                         net490 (net)
+                  0.03    0.00  101.09 v wire489/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.14 v wire489/Y (BUFx2_ASAP5_65t_R)
+                                         net489 (net)
+                  0.05    0.01  101.15 v wire217/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.18 v wire217/Y (BUFx2_ASAP5_65t_R)
+                                         net217 (net)
+                  0.02    0.00  101.18 v wire486/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.22 v wire486/Y (BUFx2_ASAP5_65t_R)
+                                         net486 (net)
+                  0.03    0.00  101.22 v wire485/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.27 v wire485/Y (BUFx2_ASAP5_65t_R)
+                                         net485 (net)
+                  0.05    0.01  101.28 v wire216/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  101.32 v wire216/Y (BUFx2_ASAP5_65t_R)
+                                         net216 (net)
+                  0.02    0.00  101.32 v wire474/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.36 v wire474/Y (BUFx2_ASAP5_65t_R)
+                                         net474 (net)
+                  0.03    0.00  101.36 v wire473/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.41 v wire473/Y (BUFx2_ASAP5_65t_R)
+                                         net473 (net)
+                  0.05    0.01  101.42 v wire27/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  101.45 v wire27/Y (BUFx2_ASAP5_65t_R)
+                                         net27 (net)
+                  0.02    0.00  101.46 v wire468/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.49 v wire468/Y (BUFx2_ASAP5_65t_R)
+                                         net468 (net)
+                  0.03    0.00  101.50 v wire467/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.55 v wire467/Y (BUFx2_ASAP5_65t_R)
+                                         net467 (net)
+                  0.05    0.01  101.56 v wire215/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.03  101.58 v wire215/Y (BUFx2_ASAP5_65t_R)
+                                         net215 (net)
+                  0.01    0.00  101.58 v wire466/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.63 v wire466/Y (BUFx2_ASAP5_65t_R)
+                                         net466 (net)
+                  0.05    0.01  101.64 v wire214/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.67 v wire214/Y (BUFx2_ASAP5_65t_R)
+                                         net214 (net)
+                  0.02    0.00  101.67 v wire448/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.72 v wire448/Y (BUFx2_ASAP5_65t_R)
+                                         net448 (net)
+                  0.05    0.01  101.73 v wire26/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.76 v wire26/Y (BUFx2_ASAP5_65t_R)
+                                         net26 (net)
+                  0.02    0.00  101.76 v wire436/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.81 v wire436/Y (BUFx2_ASAP5_65t_R)
+                                         net436 (net)
+                  0.05    0.01  101.82 v wire213/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.86 v wire213/Y (BUFx2_ASAP5_65t_R)
+                                         net213 (net)
+                  0.02    0.00  101.86 v wire433/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.91 v wire433/Y (BUFx2_ASAP5_65t_R)
+                                         net433 (net)
+                  0.05    0.01  101.92 v wire212/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.95 v wire212/Y (BUFx2_ASAP5_65t_R)
+                                         net212 (net)
+                  0.02    0.00  101.96 v wire424/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  102.00 v wire424/Y (BUFx2_ASAP5_65t_R)
+                                         net424 (net)
+                  0.05    0.01  102.02 v wire25/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  102.05 v wire25/Y (BUFx2_ASAP5_65t_R)
+                                         net25 (net)
+                  0.02    0.00  102.05 v wire211/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  102.08 v wire211/Y (BUFx2_ASAP5_65t_R)
+                                         net211 (net)
+                  0.02    0.00  102.08 v wire210/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.11 v wire210/Y (BUFx2_ASAP5_65t_R)
+                                         net210 (net)
+                  0.02    0.00  102.11 v wire24/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  102.13 v wire24/Y (BUFx2_ASAP5_65t_R)
+                                         net24 (net)
+                  0.02    0.00  102.13 v wire208/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.16 v wire208/Y (BUFx2_ASAP5_65t_R)
+                                         net208 (net)
+                  0.02    0.00  102.16 v wire207/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.19 v wire207/Y (BUFx2_ASAP5_65t_R)
+                                         net207 (net)
+                  0.02    0.00  102.19 v wire420/A (BUFx2_ASAP5_65t_R)
+     2    0.15    0.05    0.05  102.24 v wire420/Y (BUFx2_ASAP5_65t_R)
+                                         net420 (net)
+                  0.05    0.01  102.25 v wire23/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.27 v wire23/Y (BUFx2_ASAP5_65t_R)
+                                         net23 (net)
+                  0.01    0.00  102.27 v wire204/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.29 v wire204/Y (BUFx2_ASAP5_65t_R)
+                                         net204 (net)
+                  0.01    0.00  102.29 v wire22/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.31 v wire22/Y (BUFx2_ASAP5_65t_R)
+                                         net22 (net)
+                  0.01    0.00  102.31 v wire203/A (BUFx2_ASAP5_65t_R)
+     2    0.05    0.02    0.03  102.34 v wire203/Y (BUFx2_ASAP5_65t_R)
+                                         net203 (net)
+                  0.02    0.00  102.34 v max_cap202/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.36 v max_cap202/Y (BUFx2_ASAP5_65t_R)
+                                         net202 (net)
+                  0.01    0.00  102.37 v wire21/A (BUFx2_ASAP5_65t_R)
+     2    0.05    0.02    0.03  102.39 v wire21/Y (BUFx2_ASAP5_65t_R)
+                                         net21 (net)
+                  0.02    0.00  102.39 v wire201/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  102.42 v wire201/Y (BUFx2_ASAP5_65t_R)
+                                         net201 (net)
+                  0.01    0.00  102.42 v wire20/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.45 v wire20/Y (BUFx2_ASAP5_65t_R)
+                                         net20 (net)
+                  0.02    0.00  102.45 v _64_/A (AND2x1_ASAP5_65t_R)
+     1    0.09    0.04    0.05  102.50 v _64_/Y (AND2x1_ASAP5_65t_R)
+                                         _32_ (net)
+                  0.04    0.00  102.50 v wire413/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.54 v wire413/Y (BUFx2_ASAP5_65t_R)
+                                         net413 (net)
+                  0.02    0.00  102.54 v wire200/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.57 v wire200/Y (BUFx2_ASAP5_65t_R)
+                                         net200 (net)
+                  0.02    0.00  102.57 v wire412/A (BUFx2_ASAP5_65t_R)
+     1    0.12    0.04    0.04  102.61 v wire412/Y (BUFx2_ASAP5_65t_R)
+                                         net412 (net)
+                  0.04    0.01  102.62 v wire12/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  102.66 v wire12/Y (BUFx2_ASAP5_65t_R)
+                                         net12 (net)
+                  0.03    0.00  102.66 v wire411/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.70 v wire411/Y (BUFx2_ASAP5_65t_R)
+                                         net411 (net)
+                  0.02    0.00  102.70 v wire199/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.73 v wire199/Y (BUFx2_ASAP5_65t_R)
+                                         net199 (net)
+                  0.02    0.00  102.73 v wire410/A (BUFx2_ASAP5_65t_R)
+     1    0.12    0.04    0.04  102.78 v wire410/Y (BUFx2_ASAP5_65t_R)
+                                         net410 (net)
+                  0.04    0.01  102.78 v _65_/S (MUX2x1_ASAP5_65t_R)
+     1    0.05    0.03    0.06  102.84 v _65_/Y (MUX2x1_ASAP5_65t_R)
+                                         _07_ (net)
+                  0.03    0.00  102.84 v wire198/A (BUFx2_ASAP5_65t_R)
+     1    0.07    0.02    0.04  102.88 v wire198/Y (BUFx2_ASAP5_65t_R)
+                                         net198 (net)
+                  0.02    0.00  102.88 v wire409/A (BUFx2_ASAP5_65t_R)
+     1    0.11    0.03    0.04  102.92 v wire409/Y (BUFx2_ASAP5_65t_R)
+                                         net409 (net)
+                  0.04    0.01  102.93 v count[7]$_SDFFE_PP0P_/D (DFFHQNx1_ASAP5_65t_R)
+                                102.93   data arrival time
+
+                  0.00 2000.00 2000.00   clock clk (rise edge)
+                          0.00 2000.00   clock network delay (ideal)
+                          0.00 2000.00   clock reconvergence pessimism
+                               2000.00 ^ count[7]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+                         -0.04 1999.96   library setup time
+                               1999.96   data required time
+-----------------------------------------------------------------------------
+                               1999.96   data required time
+                               -102.93   data arrival time
+-----------------------------------------------------------------------------
+                               1897.03   slack (MET)
+
+
+
+==========================================================================
+resizer report_checks -unconstrained
+--------------------------------------------------------------------------
+Startpoint: en (input port clocked by clk)
+Endpoint: count[7]$_SDFFE_PP0P_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+Fanout     Cap    Slew   Delay    Time   Description
+-----------------------------------------------------------------------------
+                  0.00    0.00    0.00   clock clk (rise edge)
+                          0.00    0.00   clock network delay (ideal)
+                        100.00  100.00 v input external delay
+     1    0.38    0.00    0.00  100.00 v en (in)
+                                         en (net)
+                  0.09    0.05  100.05 v input1/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.08 v input1/Y (BUFx2_ASAP5_65t_R)
+                                         net1 (net)
+                  0.02    0.00  100.08 v wire407/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  100.11 v wire407/Y (BUFx2_ASAP5_65t_R)
+                                         net407 (net)
+                  0.02    0.00  100.11 v wire638/A (BUFx2_ASAP5_65t_R)
+     2    0.15    0.05    0.05  100.16 v wire638/Y (BUFx2_ASAP5_65t_R)
+                                         net638 (net)
+                  0.05    0.01  100.17 v _36_/A (AND2x1_ASAP5_65t_R)
+     2    0.04    0.02    0.04  100.21 v _36_/Y (AND2x1_ASAP5_65t_R)
+                                         _11_ (net)
+                  0.02    0.00  100.21 v wire49/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.23 v wire49/Y (BUFx2_ASAP5_65t_R)
+                                         net49 (net)
+                  0.01    0.00  100.23 v wire48/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.25 v wire48/Y (BUFx2_ASAP5_65t_R)
+                                         net48 (net)
+                  0.01    0.00  100.25 v wire47/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.26 v wire47/Y (BUFx2_ASAP5_65t_R)
+                                         net47 (net)
+                  0.01    0.00  100.26 v wire46/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.29 v wire46/Y (BUFx2_ASAP5_65t_R)
+                                         net46 (net)
+                  0.01    0.00  100.29 v _38_/A (AND2x1_ASAP5_65t_R)
+     1    0.01    0.02    0.02  100.31 v _38_/Y (AND2x1_ASAP5_65t_R)
+                                         _13_ (net)
+                  0.02    0.00  100.31 v wire34/A (BUFx2_ASAP5_65t_R)
+     1    0.01    0.01    0.02  100.33 v wire34/Y (BUFx2_ASAP5_65t_R)
+                                         net34 (net)
+                  0.01    0.00  100.33 v wire33/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  100.35 v wire33/Y (BUFx2_ASAP5_65t_R)
+                                         net33 (net)
+                  0.01    0.00  100.35 v wire224/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  100.37 v wire224/Y (BUFx2_ASAP5_65t_R)
+                                         net224 (net)
+                  0.01    0.00  100.37 v wire32/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.39 v wire32/Y (BUFx2_ASAP5_65t_R)
+                                         net32 (net)
+                  0.01    0.00  100.39 v wire223/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.02  100.42 v wire223/Y (BUFx2_ASAP5_65t_R)
+                                         net223 (net)
+                  0.01    0.00  100.42 v wire31/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  100.44 v wire31/Y (BUFx2_ASAP5_65t_R)
+                                         net31 (net)
+                  0.01    0.00  100.44 v wire222/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  100.47 v wire222/Y (BUFx2_ASAP5_65t_R)
+                                         net222 (net)
+                  0.02    0.00  100.47 v wire30/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  100.50 v wire30/Y (BUFx2_ASAP5_65t_R)
+                                         net30 (net)
+                  0.02    0.00  100.50 v wire515/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.55 v wire515/Y (BUFx2_ASAP5_65t_R)
+                                         net515 (net)
+                  0.05    0.01  100.56 v wire221/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  100.60 v wire221/Y (BUFx2_ASAP5_65t_R)
+                                         net221 (net)
+                  0.02    0.00  100.60 v wire512/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.65 v wire512/Y (BUFx2_ASAP5_65t_R)
+                                         net512 (net)
+                  0.05    0.01  100.66 v wire220/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  100.69 v wire220/Y (BUFx2_ASAP5_65t_R)
+                                         net220 (net)
+                  0.02    0.00  100.69 v wire509/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.74 v wire509/Y (BUFx2_ASAP5_65t_R)
+                                         net509 (net)
+                  0.05    0.01  100.75 v wire29/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.78 v wire29/Y (BUFx2_ASAP5_65t_R)
+                                         net29 (net)
+                  0.02    0.00  100.78 v wire508/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.83 v wire508/Y (BUFx2_ASAP5_65t_R)
+                                         net508 (net)
+                  0.05    0.01  100.84 v wire219/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  100.87 v wire219/Y (BUFx2_ASAP5_65t_R)
+                                         net219 (net)
+                  0.02    0.00  100.87 v wire504/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  100.92 v wire504/Y (BUFx2_ASAP5_65t_R)
+                                         net504 (net)
+                  0.05    0.01  100.93 v wire218/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.02    0.03  100.96 v wire218/Y (BUFx2_ASAP5_65t_R)
+                                         net218 (net)
+                  0.02    0.00  100.96 v wire499/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.00 v wire499/Y (BUFx2_ASAP5_65t_R)
+                                         net499 (net)
+                  0.05    0.01  101.02 v wire28/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.05 v wire28/Y (BUFx2_ASAP5_65t_R)
+                                         net28 (net)
+                  0.02    0.00  101.05 v wire490/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.09 v wire490/Y (BUFx2_ASAP5_65t_R)
+                                         net490 (net)
+                  0.03    0.00  101.09 v wire489/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.14 v wire489/Y (BUFx2_ASAP5_65t_R)
+                                         net489 (net)
+                  0.05    0.01  101.15 v wire217/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.18 v wire217/Y (BUFx2_ASAP5_65t_R)
+                                         net217 (net)
+                  0.02    0.00  101.18 v wire486/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.22 v wire486/Y (BUFx2_ASAP5_65t_R)
+                                         net486 (net)
+                  0.03    0.00  101.22 v wire485/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.27 v wire485/Y (BUFx2_ASAP5_65t_R)
+                                         net485 (net)
+                  0.05    0.01  101.28 v wire216/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  101.32 v wire216/Y (BUFx2_ASAP5_65t_R)
+                                         net216 (net)
+                  0.02    0.00  101.32 v wire474/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.36 v wire474/Y (BUFx2_ASAP5_65t_R)
+                                         net474 (net)
+                  0.03    0.00  101.36 v wire473/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.41 v wire473/Y (BUFx2_ASAP5_65t_R)
+                                         net473 (net)
+                  0.05    0.01  101.42 v wire27/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  101.45 v wire27/Y (BUFx2_ASAP5_65t_R)
+                                         net27 (net)
+                  0.02    0.00  101.46 v wire468/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  101.49 v wire468/Y (BUFx2_ASAP5_65t_R)
+                                         net468 (net)
+                  0.03    0.00  101.50 v wire467/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.55 v wire467/Y (BUFx2_ASAP5_65t_R)
+                                         net467 (net)
+                  0.05    0.01  101.56 v wire215/A (BUFx2_ASAP5_65t_R)
+     1    0.03    0.01    0.03  101.58 v wire215/Y (BUFx2_ASAP5_65t_R)
+                                         net215 (net)
+                  0.01    0.00  101.58 v wire466/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.63 v wire466/Y (BUFx2_ASAP5_65t_R)
+                                         net466 (net)
+                  0.05    0.01  101.64 v wire214/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.67 v wire214/Y (BUFx2_ASAP5_65t_R)
+                                         net214 (net)
+                  0.02    0.00  101.67 v wire448/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.72 v wire448/Y (BUFx2_ASAP5_65t_R)
+                                         net448 (net)
+                  0.05    0.01  101.73 v wire26/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  101.76 v wire26/Y (BUFx2_ASAP5_65t_R)
+                                         net26 (net)
+                  0.02    0.00  101.76 v wire436/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.81 v wire436/Y (BUFx2_ASAP5_65t_R)
+                                         net436 (net)
+                  0.05    0.01  101.82 v wire213/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.86 v wire213/Y (BUFx2_ASAP5_65t_R)
+                                         net213 (net)
+                  0.02    0.00  101.86 v wire433/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  101.91 v wire433/Y (BUFx2_ASAP5_65t_R)
+                                         net433 (net)
+                  0.05    0.01  101.92 v wire212/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.04  101.95 v wire212/Y (BUFx2_ASAP5_65t_R)
+                                         net212 (net)
+                  0.02    0.00  101.96 v wire424/A (BUFx2_ASAP5_65t_R)
+     1    0.15    0.05    0.05  102.00 v wire424/Y (BUFx2_ASAP5_65t_R)
+                                         net424 (net)
+                  0.05    0.01  102.02 v wire25/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  102.05 v wire25/Y (BUFx2_ASAP5_65t_R)
+                                         net25 (net)
+                  0.02    0.00  102.05 v wire211/A (BUFx2_ASAP5_65t_R)
+     1    0.05    0.02    0.03  102.08 v wire211/Y (BUFx2_ASAP5_65t_R)
+                                         net211 (net)
+                  0.02    0.00  102.08 v wire210/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.11 v wire210/Y (BUFx2_ASAP5_65t_R)
+                                         net210 (net)
+                  0.02    0.00  102.11 v wire24/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  102.13 v wire24/Y (BUFx2_ASAP5_65t_R)
+                                         net24 (net)
+                  0.02    0.00  102.13 v wire208/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.16 v wire208/Y (BUFx2_ASAP5_65t_R)
+                                         net208 (net)
+                  0.02    0.00  102.16 v wire207/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.19 v wire207/Y (BUFx2_ASAP5_65t_R)
+                                         net207 (net)
+                  0.02    0.00  102.19 v wire420/A (BUFx2_ASAP5_65t_R)
+     2    0.15    0.05    0.05  102.24 v wire420/Y (BUFx2_ASAP5_65t_R)
+                                         net420 (net)
+                  0.05    0.01  102.25 v wire23/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.27 v wire23/Y (BUFx2_ASAP5_65t_R)
+                                         net23 (net)
+                  0.01    0.00  102.27 v wire204/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.29 v wire204/Y (BUFx2_ASAP5_65t_R)
+                                         net204 (net)
+                  0.01    0.00  102.29 v wire22/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.31 v wire22/Y (BUFx2_ASAP5_65t_R)
+                                         net22 (net)
+                  0.01    0.00  102.31 v wire203/A (BUFx2_ASAP5_65t_R)
+     2    0.05    0.02    0.03  102.34 v wire203/Y (BUFx2_ASAP5_65t_R)
+                                         net203 (net)
+                  0.02    0.00  102.34 v max_cap202/A (BUFx2_ASAP5_65t_R)
+     1    0.02    0.01    0.02  102.36 v max_cap202/Y (BUFx2_ASAP5_65t_R)
+                                         net202 (net)
+                  0.01    0.00  102.37 v wire21/A (BUFx2_ASAP5_65t_R)
+     2    0.05    0.02    0.03  102.39 v wire21/Y (BUFx2_ASAP5_65t_R)
+                                         net21 (net)
+                  0.02    0.00  102.39 v wire201/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.01    0.03  102.42 v wire201/Y (BUFx2_ASAP5_65t_R)
+                                         net201 (net)
+                  0.01    0.00  102.42 v wire20/A (BUFx2_ASAP5_65t_R)
+     1    0.04    0.02    0.03  102.45 v wire20/Y (BUFx2_ASAP5_65t_R)
+                                         net20 (net)
+                  0.02    0.00  102.45 v _64_/A (AND2x1_ASAP5_65t_R)
+     1    0.09    0.04    0.05  102.50 v _64_/Y (AND2x1_ASAP5_65t_R)
+                                         _32_ (net)
+                  0.04    0.00  102.50 v wire413/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.54 v wire413/Y (BUFx2_ASAP5_65t_R)
+                                         net413 (net)
+                  0.02    0.00  102.54 v wire200/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.57 v wire200/Y (BUFx2_ASAP5_65t_R)
+                                         net200 (net)
+                  0.02    0.00  102.57 v wire412/A (BUFx2_ASAP5_65t_R)
+     1    0.12    0.04    0.04  102.61 v wire412/Y (BUFx2_ASAP5_65t_R)
+                                         net412 (net)
+                  0.04    0.01  102.62 v wire12/A (BUFx2_ASAP5_65t_R)
+     1    0.08    0.03    0.04  102.66 v wire12/Y (BUFx2_ASAP5_65t_R)
+                                         net12 (net)
+                  0.03    0.00  102.66 v wire411/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.70 v wire411/Y (BUFx2_ASAP5_65t_R)
+                                         net411 (net)
+                  0.02    0.00  102.70 v wire199/A (BUFx2_ASAP5_65t_R)
+     1    0.06    0.02    0.03  102.73 v wire199/Y (BUFx2_ASAP5_65t_R)
+                                         net199 (net)
+                  0.02    0.00  102.73 v wire410/A (BUFx2_ASAP5_65t_R)
+     1    0.12    0.04    0.04  102.78 v wire410/Y (BUFx2_ASAP5_65t_R)
+                                         net410 (net)
+                  0.04    0.01  102.78 v _65_/S (MUX2x1_ASAP5_65t_R)
+     1    0.05    0.03    0.06  102.84 v _65_/Y (MUX2x1_ASAP5_65t_R)
+                                         _07_ (net)
+                  0.03    0.00  102.84 v wire198/A (BUFx2_ASAP5_65t_R)
+     1    0.07    0.02    0.04  102.88 v wire198/Y (BUFx2_ASAP5_65t_R)
+                                         net198 (net)
+                  0.02    0.00  102.88 v wire409/A (BUFx2_ASAP5_65t_R)
+     1    0.11    0.03    0.04  102.92 v wire409/Y (BUFx2_ASAP5_65t_R)
+                                         net409 (net)
+                  0.04    0.01  102.93 v count[7]$_SDFFE_PP0P_/D (DFFHQNx1_ASAP5_65t_R)
+                                102.93   data arrival time
+
+                  0.00 2000.00 2000.00   clock clk (rise edge)
+                          0.00 2000.00   clock network delay (ideal)
+                          0.00 2000.00   clock reconvergence pessimism
+                               2000.00 ^ count[7]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+                         -0.04 1999.96   library setup time
+                               1999.96   data required time
+-----------------------------------------------------------------------------
+                               1999.96   data required time
+                               -102.93   data arrival time
+-----------------------------------------------------------------------------
+                               1897.03   slack (MET)
+
+
+
+==========================================================================
+resizer report_check_types -max_slew -max_cap -max_fanout -violators
+--------------------------------------------------------------------------
+max capacitance
+
+Pin                                    Limit     Cap   Slack
+------------------------------------------------------------
+wire491/Y                               0.05    0.26   -0.21 (VIOLATED)
+
+wire452/Y                               0.05    0.25   -0.20 (VIOLATED)
+
+wire459/Y                               0.05    0.25   -0.20 (VIOLATED)
+
+wire517/Y                               0.05    0.24   -0.19 (VIOLATED)
+
+wire426/Y                               0.05    0.23   -0.18 (VIOLATED)
+
+wire529/Y                               0.05    0.23   -0.18 (VIOLATED)
+
+wire440/Y                               0.05    0.23   -0.18 (VIOLATED)
+
+wire478/Y                               0.05    0.23   -0.18 (VIOLATED)
+
+max_cap586/Y                            0.05    0.15   -0.10 (VIOLATED)
+
+wire597/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire645/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire623/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire420/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire626/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire564/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire613/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire581/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire611/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire563/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire583/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire585/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire615/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire422/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire416/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire591/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+max_cap513/Y                            0.05    0.15   -0.10 (VIOLATED)
+
+wire514/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire638/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire418/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire447/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire448/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire475/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire502/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire504/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire525/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire528/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire536/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire554/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire557/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire562/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire567/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire574/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire587/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire598/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire610/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire621/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire627/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire635/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire636/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire640/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire649/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire414/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire424/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire433/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire436/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire437/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire466/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire467/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire471/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire473/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire485/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire487/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire489/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire498/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire499/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire501/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire505/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire508/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire509/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire510/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire511/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire512/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire515/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire516/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire539/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire565/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire568/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire569/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire570/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire571/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire572/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire575/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire576/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire577/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire588/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire589/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire593/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire594/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire602/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire605/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire606/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire609/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire622/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire624/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire628/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire634/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire637/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire641/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire642/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire647/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire648/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+max_cap584/Y                            0.05    0.15   -0.10 (VIOLATED)
+
+wire552/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire625/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire470/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+max_cap526/Y                            0.05    0.15   -0.10 (VIOLATED)
+
+wire450/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire616/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire549/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire425/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire435/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire438/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+max_cap579/Y                            0.05    0.15   -0.10 (VIOLATED)
+
+wire439/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire449/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire434/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire451/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire538/Y                               0.05    0.15   -0.10 (VIOLATED)
+
+wire423/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire601/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire469/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire544/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire631/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire421/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire617/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire620/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire573/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire415/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire472/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire543/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire541/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire477/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+max_cap614/Y                            0.05    0.14   -0.09 (VIOLATED)
+
+wire629/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire603/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+max_cap545/Y                            0.05    0.14   -0.09 (VIOLATED)
+
+wire608/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire488/Y                               0.05    0.14   -0.09 (VIOLATED)
+
+wire633/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+max_cap612/Y                            0.05    0.13   -0.08 (VIOLATED)
+
+wire607/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire500/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire599/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire604/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire547/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire639/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire590/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire507/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire503/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire595/Y                               0.05    0.13   -0.08 (VIOLATED)
+
+wire566/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire410/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire555/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire412/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire476/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire506/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire550/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire600/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire537/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire558/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire643/Y                               0.05    0.12   -0.07 (VIOLATED)
+
+wire618/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire268/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire409/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire527/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire619/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire251/Y                               0.05    0.11   -0.06 (VIOLATED)
+
+wire630/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire227/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire243/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire546/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire559/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire632/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire580/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire540/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire646/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire542/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire548/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire551/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire556/Y                               0.05    0.10   -0.05 (VIOLATED)
+
+wire266/Y                               0.05    0.09   -0.04 (VIOLATED)
+
+_64_/Y                                  0.05    0.09   -0.04 (VIOLATED)
+
+wire12/Y                                0.05    0.08   -0.03 (VIOLATED)
+
+wire465/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire523/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire524/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire417/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire457/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire464/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire468/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire474/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire490/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire496/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire497/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire521/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire522/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire592/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire596/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire644/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire419/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire458/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire486/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire582/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire395/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire553/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire445/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire446/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire444/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire484/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire443/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire483/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire481/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire482/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire340/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire275/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+_40_/Y                                  0.05    0.08   -0.03 (VIOLATED)
+
+wire191/Y                               0.05    0.08   -0.03 (VIOLATED)
+
+wire396/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+count[7]$_SDFFE_PP0P_/Q                 0.05    0.07   -0.02 (VIOLATED)
+
+_37_/Y                                  0.05    0.07   -0.02 (VIOLATED)
+
+wire42/Y                                0.05    0.07   -0.02 (VIOLATED)
+
+wire192/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire382/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire17/Y                                0.05    0.07   -0.02 (VIOLATED)
+
+wire226/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire19/Y                                0.05    0.07   -0.02 (VIOLATED)
+
+wire383/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire520/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire126/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire198/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire367/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire342/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire379/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire125/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire344/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire393/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire286/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire343/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire285/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+max_cap368/Y                            0.05    0.07   -0.02 (VIOLATED)
+
+output3/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire179/Y                               0.05    0.07   -0.02 (VIOLATED)
+
+wire129/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+count[1]$_SDFFE_PP0P_/Q                 0.05    0.06   -0.01 (VIOLATED)
+
+output5/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire389/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire388/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire152/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire212/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire289/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire154/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire405/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire365/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire35/Y                                0.05    0.06   -0.01 (VIOLATED)
+
+wire207/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire199/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire322/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire332/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire28/Y                                0.05    0.06   -0.01 (VIOLATED)
+
+wire301/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire407/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire413/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire147/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire357/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire162/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire463/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire229/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire336/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire139/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+max_cap361/Y                            0.05    0.06   -0.01 (VIOLATED)
+
+wire156/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire325/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire213/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire164/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire200/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire309/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire221/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire141/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire250/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire411/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire153/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire30/Y                                0.05    0.06   -0.01 (VIOLATED)
+
+wire225/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire456/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire27/Y                                0.05    0.06   -0.01 (VIOLATED)
+
+wire366/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire134/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire180/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire347/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire216/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire194/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire138/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire161/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire386/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire561/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire578/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire339/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire364/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire335/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire158/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire372/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire303/Y                               0.05    0.06   -0.01 (VIOLATED)
+
+wire235/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire385/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire166/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire495/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire258/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire288/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire346/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire404/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire349/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire220/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+max_cap140/Y                            0.05    0.05   -0.00 (VIOLATED)
+
+wire370/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire181/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire374/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire168/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire128/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire267/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire373/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+wire188/Y                               0.05    0.05   -0.00 (VIOLATED)
+
+
+==========================================================================
+resizer max_slew_check_slack
+--------------------------------------------------------------------------
+0.10885953903198242
+
+==========================================================================
+resizer max_slew_check_limit
+--------------------------------------------------------------------------
+0.20000000298023224
+
+==========================================================================
+resizer max_slew_check_slack_limit
+--------------------------------------------------------------------------
+0.5443
+
+==========================================================================
+resizer max_fanout_check_slack
+--------------------------------------------------------------------------
+1.0000000150474662e+30
+
+==========================================================================
+resizer max_fanout_check_limit
+--------------------------------------------------------------------------
+1.0000000150474662e+30
+
+==========================================================================
+resizer max_capacitance_check_slack
+--------------------------------------------------------------------------
+-0.20596998929977417
+
+==========================================================================
+resizer max_capacitance_check_limit
+--------------------------------------------------------------------------
+0.05000000074505806
+
+==========================================================================
+resizer max_capacitance_check_slack_limit
+--------------------------------------------------------------------------
+-4.1194
+
+==========================================================================
+resizer max_slew_violation_count
+--------------------------------------------------------------------------
+max slew violation count 0
+
+==========================================================================
+resizer max_fanout_violation_count
+--------------------------------------------------------------------------
+max fanout violation count 0
+
+==========================================================================
+resizer max_cap_violation_count
+--------------------------------------------------------------------------
+max cap violation count 321
+
+==========================================================================
+resizer setup_violation_count
+--------------------------------------------------------------------------
+setup violation count 0
+
+==========================================================================
+resizer hold_violation_count
+--------------------------------------------------------------------------
+hold violation count 0
+
+==========================================================================
+resizer report_checks -path_delay max reg to reg
+--------------------------------------------------------------------------
+Startpoint: count[1]$_SDFFE_PP0P_
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: count[7]$_SDFFE_PP0P_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00 ^ count[1]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+   0.09    0.09 v count[1]$_SDFFE_PP0P_/Q (DFFHQNx1_ASAP5_65t_R)
+   0.06    0.15 v wire649/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.20 v wire388/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.25 v wire640/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.30 v wire161/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.35 v wire634/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.39 v wire373/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.44 v wire628/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.48 v wire160/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.53 v wire621/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.58 v wire360/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.62 v wire615/Y (BUFx2_ASAP5_65t_R)
+   0.06    0.68 v max_cap614/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.72 v wire359/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.77 v wire601/Y (BUFx2_ASAP5_65t_R)
+   0.06    0.83 v _37_/Y (AND2x1_ASAP5_65t_R)
+   0.03    0.86 v wire578/Y (BUFx2_ASAP5_65t_R)
+   0.03    0.89 v wire297/Y (BUFx2_ASAP5_65t_R)
+   0.02    0.91 v wire45/Y (BUFx2_ASAP5_65t_R)
+   0.02    0.93 v wire44/Y (BUFx2_ASAP5_65t_R)
+   0.02    0.96 v _38_/Y (AND2x1_ASAP5_65t_R)
+   0.02    0.97 v wire34/Y (BUFx2_ASAP5_65t_R)
+   0.02    0.99 v wire33/Y (BUFx2_ASAP5_65t_R)
+   0.02    1.01 v wire224/Y (BUFx2_ASAP5_65t_R)
+   0.02    1.04 v wire32/Y (BUFx2_ASAP5_65t_R)
+   0.02    1.06 v wire223/Y (BUFx2_ASAP5_65t_R)
+   0.03    1.09 v wire31/Y (BUFx2_ASAP5_65t_R)
+   0.03    1.12 v wire222/Y (BUFx2_ASAP5_65t_R)
+   0.03    1.15 v wire30/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.20 v wire515/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.24 v wire221/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.29 v wire512/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.34 v wire220/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.39 v wire509/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.43 v wire29/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.48 v wire508/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.52 v wire219/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.56 v wire504/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.60 v wire218/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.65 v wire499/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.70 v wire28/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.74 v wire490/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.79 v wire489/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.83 v wire217/Y (BUFx2_ASAP5_65t_R)
+   0.04    1.87 v wire486/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.92 v wire485/Y (BUFx2_ASAP5_65t_R)
+   0.05    1.96 v wire216/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.00 v wire474/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.05 v wire473/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.10 v wire27/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.14 v wire468/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.19 v wire467/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.23 v wire215/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.28 v wire466/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.32 v wire214/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.36 v wire448/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.41 v wire26/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.46 v wire436/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.50 v wire213/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.55 v wire433/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.60 v wire212/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.65 v wire424/Y (BUFx2_ASAP5_65t_R)
+   0.04    2.69 v wire25/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.72 v wire211/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.75 v wire210/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.78 v wire24/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.80 v wire208/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.84 v wire207/Y (BUFx2_ASAP5_65t_R)
+   0.05    2.89 v wire420/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.92 v wire23/Y (BUFx2_ASAP5_65t_R)
+   0.02    2.94 v wire204/Y (BUFx2_ASAP5_65t_R)
+   0.02    2.96 v wire22/Y (BUFx2_ASAP5_65t_R)
+   0.03    2.99 v wire203/Y (BUFx2_ASAP5_65t_R)
+   0.02    3.01 v max_cap202/Y (BUFx2_ASAP5_65t_R)
+   0.03    3.04 v wire21/Y (BUFx2_ASAP5_65t_R)
+   0.03    3.06 v wire201/Y (BUFx2_ASAP5_65t_R)
+   0.03    3.09 v wire20/Y (BUFx2_ASAP5_65t_R)
+   0.05    3.14 v _64_/Y (AND2x1_ASAP5_65t_R)
+   0.04    3.18 v wire413/Y (BUFx2_ASAP5_65t_R)
+   0.03    3.21 v wire200/Y (BUFx2_ASAP5_65t_R)
+   0.05    3.26 v wire412/Y (BUFx2_ASAP5_65t_R)
+   0.05    3.31 v wire12/Y (BUFx2_ASAP5_65t_R)
+   0.04    3.34 v wire411/Y (BUFx2_ASAP5_65t_R)
+   0.03    3.38 v wire199/Y (BUFx2_ASAP5_65t_R)
+   0.05    3.42 v wire410/Y (BUFx2_ASAP5_65t_R)
+   0.06    3.49 v _65_/Y (MUX2x1_ASAP5_65t_R)
+   0.04    3.52 v wire198/Y (BUFx2_ASAP5_65t_R)
+   0.04    3.57 v wire409/Y (BUFx2_ASAP5_65t_R)
+   0.01    3.57 v count[7]$_SDFFE_PP0P_/D (DFFHQNx1_ASAP5_65t_R)
+           3.57   data arrival time
+
+2000.00 2000.00   clock clk (rise edge)
+   0.00 2000.00   clock network delay (ideal)
+   0.00 2000.00   clock reconvergence pessimism
+        2000.00 ^ count[7]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+  -0.04 1999.96   library setup time
+        1999.96   data required time
+---------------------------------------------------------
+        1999.96   data required time
+          -3.57   data arrival time
+---------------------------------------------------------
+        1996.38   slack (MET)
+
+
+
+==========================================================================
+resizer report_checks -path_delay min reg to reg
+--------------------------------------------------------------------------
+Startpoint: count[3]$_SDFFE_PP0P_
+            (rising edge-triggered flip-flop clocked by clk)
+Endpoint: count[4]$_SDFFE_PP0P_ (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: min
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00 ^ count[3]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+   0.08    0.08 ^ count[3]$_SDFFE_PP0P_/Q (DFFHQNx1_ASAP5_65t_R)
+   0.05    0.13 ^ wire648/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.17 ^ wire386/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.22 ^ wire641/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.26 ^ wire152/Y (BUFx2_ASAP5_65t_R)
+   0.05    0.31 ^ wire636/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.35 ^ wire375/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.40 ^ wire626/Y (BUFx2_ASAP5_65t_R)
+   0.04    0.44 ^ _49_/Y (AND2x1_ASAP5_65t_R)
+   0.03    0.47 ^ _50_/Y (MUX2x1_ASAP5_65t_R)
+   0.00    0.47 ^ count[4]$_SDFFE_PP0P_/D (DFFHQNx1_ASAP5_65t_R)
+           0.47   data arrival time
+
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00   clock reconvergence pessimism
+           0.00 ^ count[4]$_SDFFE_PP0P_/CK (DFFHQNx1_ASAP5_65t_R)
+   0.01    0.01   library hold time
+           0.01   data required time
+---------------------------------------------------------
+           0.01   data required time
+          -0.47   data arrival time
+---------------------------------------------------------
+           0.46   slack (MET)
+
+
+
+==========================================================================
+resizer critical path target clock latency max path
+--------------------------------------------------------------------------
+0.0000
+
+==========================================================================
+resizer critical path target clock latency min path
+--------------------------------------------------------------------------
+0.0000
+
+==========================================================================
+resizer critical path source clock latency min path
+--------------------------------------------------------------------------
+0.0000
+
+==========================================================================
+resizer critical path delay
+--------------------------------------------------------------------------
+102.9274
+
+==========================================================================
+resizer critical path slack
+--------------------------------------------------------------------------
+1897.0297
+
+==========================================================================
+resizer slack div critical path delay
+--------------------------------------------------------------------------
+1843.075508
+
+==========================================================================
+resizer report_power
+--------------------------------------------------------------------------
+Group                  Internal  Switching    Leakage      Total
+                          Power      Power      Power      Power (Watts)
+----------------------------------------------------------------
+Sequential             0.00e+00   1.74e-09   3.39e-07   3.41e-07   6.3%
+Combinational          0.00e+00   2.61e-07   4.83e-06   5.09e-06  93.7%
+Clock                  0.00e+00   0.00e+00   0.00e+00   0.00e+00   0.0%
+Macro                  0.00e+00   0.00e+00   0.00e+00   0.00e+00   0.0%
+Pad                    0.00e+00   0.00e+00   0.00e+00   0.00e+00   0.0%
+----------------------------------------------------------------
+Total                  0.00e+00   2.63e-07   5.16e-06   5.43e-06 100.0%
+                           0.0%       4.8%      95.2%

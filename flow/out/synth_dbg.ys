@@ -1,0 +1,10 @@
+read_verilog -sv -DSYNTHESIS flow/demo/demo.v flow/blackbox/sram_1024x32.v flow/blackbox/sram_512x32.v
+
+hierarchy -check -top demo
+synth -top demo -flatten
+dfflibmap -liberty pdk/asap5_platform/lib/asap5_cells_tt.lib
+abc -liberty pdk/asap5_platform/lib/asap5_cells_tt.lib
+opt_clean -purge
+stat -liberty pdk/asap5_platform/lib/asap5_cells_tt.lib
+check
+write_verilog -noattr flow/out/synth.v

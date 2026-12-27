@@ -1,0 +1,80 @@
+OpenROAD 26Q4-2853-g93e80ffb10 
+Features included (+) or not (-): -GPU +GUI
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+[INFO ORD-0030] Using 6 thread(s).
+read_liberty /work/flow/work/objects/binary_libs/asap5/asap5_cells_tt@22539-1798398905-4cfc9aec.blib
+read_liberty /work/flow/work/objects/binary_libs/asap5/asap5_sram_tt@9404-1798398905-b31f0e7d.blib
+read_db /work/flow/work/results/asap5/counter/base/1_synth.odb
+read_sdc /work/flow/work/results/asap5/counter/base/1_synth.sdc
+source /work/flow/platforms/asap5/setRC.tcl
+source /work/flow/platforms/asap5/global_connect.tcl
+global_connect
+Master sram_1024x32 is loaded but not used in the design
+Master sram_512x32 is loaded but not used in the design
+
+==========================================================================
+Floorplan check_setup
+--------------------------------------------------------------------------
+number instances in verilog is 41
+initialize_floorplan -utilization 30 -aspect_ratio 1.0 -core_space 1.0 -site asap5_sc
+[INFO IFP-0107] Defining die area using utilization: 30.00% and aspect ratio: 1.
+[WARNING IFP-0028] Core area lower left (1.000, 1.000) snapped to (1.000, 1.768).
+[INFO IFP-0001] Added 9 rows of 44 site asap5_sc.
+[INFO IFP-0100] Die BBox:  (  0.000  0.000 ) ( 10.985 10.985 ) um
+[INFO IFP-0101] Core BBox: (  1.000  1.768 ) (  9.800  9.724 ) um
+[INFO IFP-0102] Core area:                           70.013 um^2
+[INFO IFP-0103] Total instances area:                24.222 um^2
+[INFO IFP-0104] Effective utilization:                0.346
+[INFO IFP-0105] Number of instances:                     41
+source /work/flow/platforms/asap5/make_tracks.tcl
+source /work/flow/platforms/asap5/fastroute.tcl
+set_dont_use 
+repair_tie_fanout -separation 0 asap5_cells_tt/TIELO_ASAP5_65t_R/Y
+repair_tie_fanout -separation 0 asap5_cells_tt/TIEHI_ASAP5_65t_R/Y
+repair_timing -setup_margin 0 -hold_margin 0 -repair_tns 100 -setup -skip_last_gasp -sequence unbuffer,sizeup,swap,vt_swap -verbose
+[WARNING EST-0027] no estimated parasitics. Using wire load models.
+[INFO RSZ-0100] Repair move sequence: UnbufferMove SizeUpMove SwapPinsMove 
+[INFO RSZ-0098] No setup violations found
+[INFO RSZ-0505] Runtime: 0.25s
+Default units for flow
+ time 1ns
+ capacitance 1pF
+ resistance 1kohm
+ voltage 1v
+ current 1mA
+ power 1nW
+ distance 1um
+   Layer   | Unit Resistance | Unit Capacitance 
+           |       (kohm/um) |          (pF/um)
+------------------------------------------------
+        M1 |        1.20e-01 |         1.50e-01
+        M2 |        1.20e-01 |         1.40e-01
+        M3 |        1.20e-01 |         1.30e-01
+        M4 |        8.00e-02 |         1.20e-01
+        M5 |        6.00e-02 |         1.10e-01
+        M6 |        4.00e-02 |         1.00e-01
+------------------------------------------------
+
+   Layer   | Via Resistance 
+           |         (kohm) 
+----------------------------
+        V1 |       0.00e+00 
+        V2 |       0.00e+00 
+        V3 |       0.00e+00 
+        V4 |       0.00e+00 
+        V5 |       0.00e+00 
+----------------------------
+Report metrics stage 2, floorplan final...
+
+==========================================================================
+floorplan final report_design_area
+--------------------------------------------------------------------------
+Design area 24 um^2 35% utilization.
+write_sdc -no_timestamp /work/flow/work/results/asap5/counter/base/2_1_floorplan.sdc
+write_db /work/flow/work/results/asap5/counter/base/2_1_floorplan.odb
+Elapsed time: 0:01.54[h:]min:sec. CPU time: user 0.38 sys 0.55 (60%). Peak memory: 110140KB.
+Log                    Ext     Elapsed      CPU     CPU/ Peak Mem sha1sum
+                                     s        s  Elapsed       MB [0:10)
+2_1_floorplan          .odb          1        1     0.60      107 3a2b22ddc1
+2_1_floorplan          .sdc                                       ed4ca2a2dc

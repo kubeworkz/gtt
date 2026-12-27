@@ -1,0 +1,640 @@
+OpenROAD 26Q4-2853-g93e80ffb10 
+Features included (+) or not (-): -GPU +GUI
+This program is licensed under the BSD-3 license. See the LICENSE file for details.
+Components of this program may be licensed under more restrictive licenses which must be honored.
+== read platform ==
+[INFO ODB-0227] LEF file: pdk/asap5_platform/lef/asap5_tech.lef, created 11 layers, 5 vias
+[INFO ODB-0227] LEF file: pdk/asap5_platform/lef/asap5_cells.lef, created 16 library cells
+[INFO ODB-0227] LEF file: pdk/asap5_platform/macros/lef/asap5_sram_macros.lef, created 2 library cells
+== read design ==
+== constraints ==
+== floorplan ==
+[INFO IFP-0107] Defining die area using utilization: 30.00% and aspect ratio: 1.
+[WARNING IFP-0028] Core area lower left (2.000, 2.000) snapped to (2.000, 2.652).
+[INFO IFP-0001] Added 67 rows of 301 site asap5_sc.
+[INFO IFP-0100] Die BBox:  (  0.000  0.000 ) ( 64.303 64.303 ) um
+[INFO IFP-0101] Core BBox: (  2.000  2.652 ) ( 62.200 61.880 ) um
+[INFO IFP-0102] Core area:                         3565.526 um^2
+[INFO IFP-0103] Total instances area:              1090.946 um^2
+[INFO IFP-0104] Effective utilization:                0.306
+[INFO IFP-0105] Number of instances:                    451
+== auto macro placement: 2 macros ==
+[WARNING MPL-0002] Could not align all pins of the macro u_im to the track-grid. 4 out of 76 pins were aligned.
+[INFO MPL-0035] Macro u_im placed. Bounding box (4.000um, 4.002um), (20.000um, 26.002um). Orientation R0
+   placed u_im (16.0 x 22.0 um) at 4.0,4.0
+[WARNING MPL-0002] Could not align all pins of the macro u_l1 to the track-grid. 7 out of 77 pins were aligned.
+[INFO MPL-0035] Macro u_l1 placed. Bounding box (24.000um, 4.002um), (46.000um, 26.002um). Orientation R0
+   placed u_l1 (22.0 x 22.0 um) at 24.0,4.0
+[INFO ODB-0303] The initial 67 rows (20167 sites) were cut with 2 shapes for a total of 67 rows (13497 sites).
+Found 2 macro blocks.
+Using 2 tracks default min distance between IO pins.
+[INFO PPL-0001] Number of available slots 4880
+[INFO PPL-0002] Number of I/O             76
+[INFO PPL-0003] Number of I/O w/sink      76
+[INFO PPL-0004] Number of I/O w/o sink    0
+[INFO PPL-0005] Slots per section         200
+[INFO PPL-0008] Successfully assigned pins to sections.
+[INFO PPL-0012] I/O nets HPWL: 2936.29 um.
+== global placement ==
+[INFO GPL-0190] Using 3 of 6 threads for placement: one per core, SMT siblings idle.
+[INFO GPL-0001] ---- Initialize GPL Main Data Structures
+[INFO GPL-0002] DBU: 1000
+[INFO GPL-0003] SiteSize: (  0.200  0.884 ) um
+[INFO GPL-0004] CoreBBox: (  2.000  2.652 ) ( 62.200 61.880 ) um
+[INFO GPL-0016] Core area:                    3565.526 um^2
+[INFO GPL-0036] Movable instances area:        254.946 um^2
+[INFO GPL-0037] Total instances area:         1128.338 um^2
+[INFO GPL-0035] Pin density area adjust:        22.162 um^2
+[INFO GPL-0032] ---- Initialize Region: Top-level
+[INFO GPL-0006] Number of instances:               457
+[INFO GPL-0007] Movable instances:                 449
+[INFO GPL-0008] Fixed instances:                     2
+[INFO GPL-0009] Dummy instances:                     6
+[INFO GPL-0010] Number of nets:                    557
+[INFO GPL-0011] Number of pins:                   1564
+[INFO GPL-0012] Die BBox:       (  0.000  0.000 ) ( 64.303 64.303 ) um
+[INFO GPL-0013] Placement BBox: (  2.000  2.652 ) ( 62.200 61.880 ) um
+[INFO GPL-0014] Region name: top-level.
+[INFO GPL-0015] Region area:                  3565.526 um^2
+[INFO GPL-0017] Fixed instances area:         1179.256 um^2
+[INFO GPL-0018] Movable instances area:        277.107 um^2
+[INFO GPL-0019] Utilization:                    11.613 %
+[INFO GPL-0020] Standard cells area:           277.107 um^2
+[INFO GPL-0021] Large instances area:            0.000 um^2
+[INFO GPL-0005] ---- Execute Conjugate Gradient Initial Placement.
+[INFO GPL-0051] Source of initial instance position counters:
+	Odb location = 0	Core center = 449	Region center = 0
+[InitialPlace]  Iter: 1 conjugate gradient residual: 0.00000005 HPWL: 10375261
+[InitialPlace]  Iter: 2 conjugate gradient residual: 0.00000001 HPWL: 8254579
+[InitialPlace]  Iter: 3 conjugate gradient residual: 0.00000000 HPWL: 8133124
+[InitialPlace]  Iter: 4 conjugate gradient residual: 0.00000000 HPWL: 8121395
+[InitialPlace]  Iter: 5 conjugate gradient residual: 0.00000000 HPWL: 8112157
+[INFO GPL-0033] ---- Initialize Nesterov Region: Top-level
+[INFO GPL-0023] Placement target density:       0.6500
+[INFO GPL-0024] Movable insts average area:      0.617 um^2
+[INFO GPL-0025] Ideal bin area:                  0.949 um^2
+[INFO GPL-0026] Ideal bin count:                  3755
+[INFO GPL-0027] Total bin area:               3565.526 um^2
+[INFO GPL-0028] Bin count (X, Y):          32 ,     32
+[INFO GPL-0029] Bin size (W * H):       1.881 *  1.851 um
+[INFO GPL-0030] Number of bins:                   1024
+[INFO GPL-0084] ---- Execute Nesterov Global Placement.
+[INFO GPL-0031] HPWL: Half-Perimeter Wirelength
+Iteration | Overflow |     HPWL (um) |  HPWL(%) |   Penalty | Group
+---------------------------------------------------------------
+        0 |   0.9992 |  3.347560e+03 |   +0.00% |  1.40e-13 |      
+       10 |   0.9992 |  3.437792e+03 |   +2.70% |  2.28e-13 |      
+       20 |   0.9992 |  3.408418e+03 |   -0.85% |  3.71e-13 |      
+       30 |   0.9992 |  3.404963e+03 |   -0.10% |  6.05e-13 |      
+       40 |   0.9992 |  3.397745e+03 |   -0.21% |  9.85e-13 |      
+       50 |   0.9992 |  3.399769e+03 |   +0.06% |  1.61e-12 |      
+       60 |   0.9992 |  3.401789e+03 |   +0.06% |  2.61e-12 |      
+       70 |   0.9992 |  3.399915e+03 |   -0.06% |  4.26e-12 |      
+       80 |   0.9992 |  3.399648e+03 |   -0.01% |  6.94e-12 |      
+       90 |   0.9992 |  3.401170e+03 |   +0.04% |  1.13e-11 |      
+      100 |   0.9992 |  3.403333e+03 |   +0.06% |  1.84e-11 |      
+      110 |   0.9992 |  3.409449e+03 |   +0.18% |  3.00e-11 |      
+      120 |   0.9992 |  3.419644e+03 |   +0.30% |  4.88e-11 |      
+      130 |   0.9992 |  3.435044e+03 |   +0.45% |  7.95e-11 |      
+      140 |   0.9992 |  3.458092e+03 |   +0.67% |  1.30e-10 |      
+      150 |   0.9992 |  3.483462e+03 |   +0.73% |  2.11e-10 |      
+      160 |   0.9992 |  3.491725e+03 |   +0.24% |  3.44e-10 |      
+      170 |   0.9992 |  3.471173e+03 |   -0.59% |  5.60e-10 |      
+      180 |   0.9992 |  3.506099e+03 |   +1.01% |  9.12e-10 |      
+      190 |   0.9992 |  3.561278e+03 |   +1.57% |  1.49e-09 |      
+      200 |   0.9992 |  3.604849e+03 |   +1.22% |  2.42e-09 |      
+      210 |   0.9992 |  3.692719e+03 |   +2.44% |  3.94e-09 |      
+      220 |   0.9971 |  3.858895e+03 |   +4.50% |  6.42e-09 |      
+      230 |   0.9706 |  4.175364e+03 |   +8.20% |  1.05e-08 |      
+      240 |   0.9098 |  4.460654e+03 |   +6.83% |  1.70e-08 |      
+      250 |   0.8516 |  4.582374e+03 |   +2.73% |  2.78e-08 |      
+      260 |   0.7921 |  4.726602e+03 |   +3.15% |  4.52e-08 |      
+      270 |   0.7289 |  4.848336e+03 |   +2.58% |  7.36e-08 |      
+      280 |   0.6691 |  4.989401e+03 |   +2.91% |  1.20e-07 |      
+      290 |   0.5974 |  5.111647e+03 |   +2.45% |  1.95e-07 |      
+      300 |   0.5018 |  5.017340e+03 |   -1.84% |  3.18e-07 |      
+      310 |   0.4096 |  4.801194e+03 |   -4.31% |  5.18e-07 |      
+      320 |   0.3259 |  4.927819e+03 |   +2.64% |  8.36e-07 |      
+      330 |   0.2556 |  4.995550e+03 |   +1.37% |  1.23e-06 |      
+      340 |   0.2246 |  5.007822e+03 |   +0.25% |  1.81e-06 |      
+      350 |   0.1855 |  5.064282e+03 |   +1.13% |  2.67e-06 |      
+      360 |   0.1659 |  5.052389e+03 |   -0.23% |  3.94e-06 |      
+      370 |   0.1510 |  5.056713e+03 |   +0.09% |  5.80e-06 |      
+      380 |   0.1288 |  5.068474e+03 |   +0.23% |  8.54e-06 |      
+      390 |   0.1088 |  5.093332e+03 |   +0.49% |  1.26e-05 |      
+      396 |   0.0996 |  5.122203e+03 |          |  1.65e-05 |      
+---------------------------------------------------------------
+[INFO GPL-1001] Global placement finished at iteration 396
+[INFO GPL-1002] Placed Cell Area              277.1074
+[INFO GPL-1003] Available Free Area          2386.2696
+[INFO GPL-1004] Minimum Feasible Density        0.1200 (cell_area / free_area)
+[INFO GPL-1006]   Suggested Target Densities:
+[INFO GPL-1007]     - For 90% usage of free space: 0.1290
+[INFO GPL-1008]     - For 80% usage of free space: 0.1452
+[INFO GPL-1009]     - For 50% usage of free space: 0.2323
+[INFO GPL-1014] Final placement area: 277.11 (+0.00%)
+[INFO GPL-1018] Final HPWL (um): 5118.17
+[WARNING EST-0018] wire capacitance for corner default is zero. Use the set_wire_rc command to set wire resistance and capacitance.
+[INFO DPL-0006] Core area: 3565.53 um^2
+[INFO DPL-0007] Movable instances area: 254.95 um^2
+[INFO DPL-0008] Fixed instances area within core: 836.00 um^2
+[INFO DPL-0009] Utilization: 30.6%
+[INFO DPL-0005] Diamond search max displacement: +/- 500 sites horizontally, +/- 100 rows vertically.
+[INFO DPL-1102] Legalizing using negotiation legalizer.
+[INFO DPL-1103] Negotiation base search window: +/-20 sites horizontally, +/-5 rows vertically 
+	Automatic search window extension enabled.
+	Search window extendable up to the max displacement cap of +/-500 sites, +/-100 rows near walls.
+[INFO DPL-1104] NegotiationLegalizer DRC penalty: 5.
+[INFO DPL-0392] Negotiation cell height distribution (2 unique row-count(s)):
+[INFO DPL-0393]   height 1 row(s): 449 cells
+[INFO DPL-0393]   height 26 row(s): 2 cells
+          |      Total |  Illegal |  Illegal
+Iteration | Violations |    Cells |    Sites
+---------------------------------------------
+        0 |        832 |       238 |       539
+        1 |        477 |       123 |       318
+        2 |        324 |        80 |       203
+        3 |        198 |        50 |       136
+        4 |        126 |        38 |        85
+        5 |        105 |        31 |        74
+        6 |         51 |        17 |        34
+        7 |         26 |         8 |        18
+        8 |         44 |        12 |        32
+        9 |         24 |         8 |        16
+       10 |         26 |         8 |        18
+       13 |          0 |         0 |         0
+Negotiation phase 1 converged at iteration 13.
+[INFO DPL-0500] Runtime: 0.17s
+Detailed Placement Analysis
+---------------------------------
+legalizer            negotiation
+total moves                1077
+total displacement       1464.3 u
+average displacement        3.3 u
+max displacement           26.5 u
+original HPWL            5118.2 u
+legalized HPWL           6887.1 u
+delta HPWL                   35 %
+
+[INFO DPL-0020] Mirrored 287 instances
+[INFO DPL-0021] HPWL before            6887.1 u
+[INFO DPL-0022] HPWL after             6831.1 u
+[INFO DPL-0023] HPWL delta               -0.8 %
+Design area 1091 um^2 31% utilization.
+[WARNING EST-0010] Signal horizontal wire resistance is 0.
+[WARNING EST-0011] Signal vertical wire resistance is 0.
+[WARNING EST-0012] Signal horizontal wire capacitance is 0.
+[WARNING EST-0013] Signal vertical wire capacitance is 0.
+[WARNING EST-0010] Clock horizontal wire resistance is 0.
+[WARNING EST-0011] Clock vertical wire resistance is 0.
+[WARNING EST-0012] Clock horizontal wire capacitance is 0.
+[WARNING EST-0013] Clock vertical wire capacitance is 0.
+== clock tree synthesis ==
+[WARNING CTS-0104] Clock wire resistance/capacitance values are zero.
+Use set_wire_rc to set them.
+[INFO CTS-0050] Root buffer is BUFx2_ASAP5_65t_R.
+[INFO CTS-0051] Sink buffer is BUFx2_ASAP5_65t_R.
+[INFO CTS-0052] The following clock buffers will be used for CTS:
+                    BUFx2_ASAP5_65t_R
+[INFO CTS-0049] Characterization buffer is BUFx2_ASAP5_65t_R.
+[INFO CTS-0007] Net "clk" found for clock "clk".
+[INFO CTS-0011]  Clock net "clk" for macros has 2 sinks.
+[INFO CTS-0011]  Clock net "clk_regs" for registers has 64 sinks.
+[INFO CTS-0008] TritonCTS found 2 clock nets.
+[INFO CTS-0097] Characterization used 1 buffer(s) types.
+[INFO CTS-0201] 2 blockages from hard placement blockages and placed macros will be used.
+[INFO CTS-0027] Generating H-Tree topology for net clk.
+[INFO CTS-0028]  Total number of sinks: 2.
+[INFO CTS-0029]  Macro  sinks will be clustered in groups of up to 4 and with maximum cluster diameter of 50.0 um.
+[INFO CTS-0030]  Number of static layers: 0.
+[INFO CTS-0020]  Wire segment unit: 4420  dbu (4 um).
+[INFO CTS-0023]  Original sink region: [(4250, 4602), (24250, 4602)].
+[INFO CTS-0024]  Normalized sink region: [(0.961538, 1.04118), (5.48643, 1.04118)].
+[INFO CTS-0025]     Width:  4.5249.
+[INFO CTS-0026]     Height: 0.0000.
+ Level 1
+    Direction: Horizontal
+    Sinks per sub-region: 1
+    Sub-region size: 2.2624 X 0.0000
+[INFO CTS-0034]     Segment length (rounded): 1.
+[INFO CTS-0032]  Stop criterion found. Max number of sinks is 15.
+[INFO CTS-0035]  Number of sinks covered: 2.
+[INFO CTS-0201] 2 blockages from hard placement blockages and placed macros will be used.
+[INFO CTS-0027] Generating H-Tree topology for net clk_regs.
+[INFO CTS-0028]  Total number of sinks: 64.
+[INFO CTS-0090]  Sinks will be clustered based on buffer max cap.
+[INFO CTS-0030]  Number of static layers: 0.
+[INFO CTS-0020]  Wire segment unit: 4420  dbu (4 um).
+[INFO CTS-0023]  Original sink region: [(15000, 2972), (59800, 38332)].
+[INFO CTS-0024]  Normalized sink region: [(3.39367, 0.672398), (13.5294, 8.6724)].
+[INFO CTS-0025]     Width:  10.1357.
+[INFO CTS-0026]     Height: 8.0000.
+ Level 1
+    Direction: Horizontal
+    Sinks per sub-region: 32
+    Sub-region size: 5.0679 X 8.0000
+[INFO CTS-0034]     Segment length (rounded): 2.
+ Level 2
+    Direction: Vertical
+    Sinks per sub-region: 16
+    Sub-region size: 5.0679 X 4.0000
+[INFO CTS-0034]     Segment length (rounded): 2.
+ Level 3
+    Direction: Horizontal
+    Sinks per sub-region: 8
+    Sub-region size: 2.5339 X 4.0000
+[INFO CTS-0034]     Segment length (rounded): 1.
+[INFO CTS-0032]  Stop criterion found. Max number of sinks is 15.
+[INFO CTS-0035]  Number of sinks covered: 64.
+[INFO CTS-0018]     Created 3 clock buffers.
+[INFO CTS-0012]     Minimum number of buffers in the clock path: 2.
+[INFO CTS-0013]     Maximum number of buffers in the clock path: 2.
+[INFO CTS-0015]     Created 3 clock nets.
+[INFO CTS-0016]     Fanout distribution for the current clock = 1:2..
+[INFO CTS-0017]     Max level of the clock tree: 1.
+[INFO CTS-0018]     Created 9 clock buffers.
+[INFO CTS-0012]     Minimum number of buffers in the clock path: 2.
+[INFO CTS-0013]     Maximum number of buffers in the clock path: 2.
+[INFO CTS-0015]     Created 9 clock nets.
+[INFO CTS-0016]     Fanout distribution for the current clock = 5:1, 6:1, 7:3, 9:1, 10:1, 13:1..
+[INFO CTS-0017]     Max level of the clock tree: 3.
+[INFO CTS-0098] Clock net "clk"
+[INFO CTS-0099]  Sinks 2
+[INFO CTS-0100]  Leaf buffers 0
+[INFO CTS-0101]  Average sink wire length 53.29 um
+[INFO CTS-0102]  Path depth 2 - 2
+[INFO CTS-0207]  Dummy loads inserted 0
+[INFO CTS-0098] Clock net "clk_regs"
+[INFO CTS-0099]  Sinks 71
+[INFO CTS-0100]  Leaf buffers 0
+[INFO CTS-0101]  Average sink wire length 28.57 um
+[INFO CTS-0102]  Path depth 2 - 2
+[INFO CTS-0207]  Dummy loads inserted 7
+[INFO CTS-0033] Balancing latency for clock clk
+[INFO CTS-0036]  inserted 1 delay buffers
+[INFO CTS-0037] Total number of delay buffers: 1
+[INFO CTS-0500] Runtime: 6.44s
+[INFO DPL-0006] Core area: 3565.53 um^2
+[INFO DPL-0007] Movable instances area: 261.13 um^2
+[INFO DPL-0008] Fixed instances area within core: 836.00 um^2
+[INFO DPL-0009] Utilization: 30.8%
+[INFO DPL-0005] Diamond search max displacement: +/- 500 sites horizontally, +/- 100 rows vertically.
+[INFO DPL-1102] Legalizing using negotiation legalizer.
+[INFO DPL-1103] Negotiation base search window: +/-20 sites horizontally, +/-5 rows vertically 
+	Automatic search window extension enabled.
+	Search window extendable up to the max displacement cap of +/-500 sites, +/-100 rows near walls.
+[INFO DPL-1104] NegotiationLegalizer DRC penalty: 5.
+[INFO DPL-0392] Negotiation cell height distribution (2 unique row-count(s)):
+[INFO DPL-0393]   height 1 row(s): 470 cells
+[INFO DPL-0393]   height 26 row(s): 2 cells
+          |      Total |  Illegal |  Illegal
+Iteration | Violations |    Cells |    Sites
+---------------------------------------------
+        0 |         82 |        30 |        49
+        1 |         63 |        21 |        42
+        2 |         67 |        21 |        46
+        3 |         73 |        21 |        52
+        4 |         53 |        17 |        36
+        5 |         42 |        14 |        28
+        6 |         45 |        15 |        30
+        7 |         51 |        15 |        36
+        8 |         33 |        11 |        22
+        9 |         35 |        11 |        24
+       10 |         29 |         9 |        20
+       20 |         13 |         5 |         8
+       24 |          0 |         0 |         0
+Negotiation phase 1 converged at iteration 24.
+[INFO DPL-0500] Runtime: 0.06s
+Detailed Placement Analysis
+---------------------------------
+legalizer            negotiation
+total moves                 619
+total displacement        415.3 u
+average displacement        0.9 u
+max displacement           26.7 u
+original HPWL            7022.0 u
+legalized HPWL           7268.0 u
+delta HPWL                    4 %
+
+[INFO DPL-0020] Mirrored 304 instances
+[INFO DPL-0021] HPWL before            7268.0 u
+[INFO DPL-0022] HPWL after             7210.5 u
+[INFO DPL-0023] HPWL delta               -0.8 %
+== fillers ==
+[INFO DPL-0001] Placed 6070 filler instances.
+== global route ==
+[INFO GRT-0020] Min routing layer: M2
+[INFO GRT-0021] Max routing layer: M6
+[INFO GRT-0022] Global adjustment: 0%
+[INFO GRT-0023] Grid origin: (0, 0)
+[INFO GRT-0088] Layer M1      Track-Pitch = 0.0260  line-2-Via Pitch: 0.0250
+[INFO GRT-0088] Layer M2      Track-Pitch = 0.0260  line-2-Via Pitch: 0.0250
+[INFO GRT-0088] Layer M3      Track-Pitch = 0.0260  line-2-Via Pitch: 0.0250
+[INFO GRT-0088] Layer M4      Track-Pitch = 0.0260  line-2-Via Pitch: 0.0250
+[INFO GRT-0088] Layer M5      Track-Pitch = 0.0260  line-2-Via Pitch: 0.0250
+[INFO GRT-0088] Layer M6      Track-Pitch = 0.0400  line-2-Via Pitch: 0.0360
+[INFO GRT-0003] Macros: 2
+[INFO GRT-0004] Blockages: 2
+[INFO GRT-0019] Found 15 clock nets.
+[INFO GRT-0001] Minimum degree: 2
+[INFO GRT-0002] Maximum degree: 14
+
+[INFO GRT-0053] Routing resources analysis:
+          Routing      Original      Derated      Resource
+Layer     Direction    Resources     Resources    Reduction (%)
+---------------------------------------------------------------
+M1         Horizontal          0             0          0.00%
+M2         Vertical       319466        319466          0.00%
+M3         Horizontal     358281        358434          -0.04%
+M4         Vertical       400318        400318          0.00%
+M5         Horizontal     402936        402936          0.00%
+M6         Vertical       261941        261941          0.00%
+---------------------------------------------------------------
+
+[INFO GRT-0197] Via related to pin nodes: 1489
+[INFO GRT-0198] Via related Steiner nodes: 113
+[INFO GRT-0199] Via filling finished.
+[INFO GRT-0111] Final number of vias: 2401
+[INFO GRT-0112] Final usage 3D: 26907
+
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Congestion
+---------------------------------------------------------------------------------------
+M1                   0             0            0.00%             0 /  0 /  0
+M2              319466          5073            1.59%             0 /  0 /  0
+M3              358434          7498            2.09%             0 /  0 /  0
+M4              400318          2349            0.59%             0 /  0 /  0
+M5              402936          2301            0.57%             0 /  0 /  0
+M6              261941          2483            0.95%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total          1743095         19704            1.13%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 8158 um
+[INFO GRT-0014] Routed nets: 571
+[INFO GRT-0303] Global routing runtime = 00:00:00
+== detailed route ==
+[INFO DRT-0149] Reading tech and libs.
+
+Units:                1000
+Number of layers:     13
+Number of macros:     18
+Number of vias:       5
+Number of viarulegen: 0
+
+[INFO DRT-0150] Reading design.
+
+Design:                   demo
+Die area:                 ( 0 0 ) ( 64303 64303 )
+Number of track patterns: 12
+Number of DEF vias:       0
+Number of components:     6542
+Number of terminals:      76
+Number of snets:          0
+Number of nets:           571
+
+[INFO DRT-0167] List of default vias:
+  Layer V2
+    default via: VIA2
+  Layer V3
+    default via: VIA3
+  Layer V4
+    default via: VIA4
+  Layer V5
+    default via: VIA5
+[INFO DRT-0162] Library cell analysis.
+[INFO DRT-0163] Instance analysis.
+[INFO DRT-0164] Number of unique instances = 239.
+[INFO DRT-0168] Init region query.
+[INFO DRT-0024]   Complete FR_MASTERSLICE.
+[INFO DRT-0024]   Complete Fr_VIA.
+[INFO DRT-0024]   Complete M1.
+[INFO DRT-0024]   Complete V1.
+[INFO DRT-0024]   Complete M2.
+[INFO DRT-0024]   Complete V2.
+[INFO DRT-0024]   Complete M3.
+[INFO DRT-0024]   Complete V3.
+[INFO DRT-0024]   Complete M4.
+[INFO DRT-0024]   Complete V4.
+[INFO DRT-0024]   Complete M5.
+[INFO DRT-0024]   Complete V5.
+[INFO DRT-0024]   Complete M6.
+[INFO DRT-0033] FR_MASTERSLICE shape region query size = 0.
+[INFO DRT-0033] FR_VIA shape region query size = 0.
+[INFO DRT-0033] M1 shape region query size = 13082.
+[INFO DRT-0033] V1 shape region query size = 0.
+[INFO DRT-0033] M2 shape region query size = 1379.
+[INFO DRT-0033] V2 shape region query size = 0.
+[INFO DRT-0033] M3 shape region query size = 166.
+[INFO DRT-0033] V3 shape region query size = 0.
+[INFO DRT-0033] M4 shape region query size = 67.
+[INFO DRT-0033] V4 shape region query size = 0.
+[INFO DRT-0033] M5 shape region query size = 0.
+[INFO DRT-0033] V5 shape region query size = 0.
+[INFO DRT-0033] M6 shape region query size = 0.
+[INFO DRT-0165] Start pin access.
+[ERROR DRT-0073] No access point for _469_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _386_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _561_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _293_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _713_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _335_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _471_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _472_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _336_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _387_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _475_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _337_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _714_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _476_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _477_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _294_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _338_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _388_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _480_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _718_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _568_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _486_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _389_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _719_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _295_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _487_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _571_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _339_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _391_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _489_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _296_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _721_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _493_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _600_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _340_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _297_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _393_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _494_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _723_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _298_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _495_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _643_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _343_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _401_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _496_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _724_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _299_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _344_/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _497_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _644_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _402_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _498_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _300_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _345_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _729_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _647_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _408_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _301_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _648_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _737_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _410_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _302_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _346_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _303_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _649_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _411_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _500_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _650_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _347_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _304_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _414_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _348_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _653_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _306_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _501_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _307_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _654_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _349_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _418_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _308_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _502_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _350_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _420_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _655_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _309_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _310_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _504_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _351_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _311_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _421_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _312_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _657_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _506_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _313_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _422_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _352_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _314_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _507_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _425_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _315_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _658_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _508_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _353_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _428_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _317_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _509_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _429_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _659_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _318_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _356_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _511_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _432_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _320_/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _666_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _358_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _440_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _514_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _321_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _523_/A (OAI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _441_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _323_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _668_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _360_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _524_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _324_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _443_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _672_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _363_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _325_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _445_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _532_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _327_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _673_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _446_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _365_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _329_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _447_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _675_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _533_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _452_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _366_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _332_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _676_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _453_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _367_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _536_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _454_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _333_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _680_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _455_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _368_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _681_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _457_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _334_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _541_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _370_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _458_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _381_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _682_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _542_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _371_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _459_/A (OR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _384_/A (AND2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _688_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _372_/A (XOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _463_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _552_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _375_/A (NOR2xp33_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _696_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _380_/A (XNOR2x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _712_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _376_/A (NAND2xp5_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _698_/D (DFFHQNx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _711_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _710_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _709_/Y (TIELO_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _379_/A (AOI21x1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _707_/Y (TIEHI_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload5/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for delaybuf_0_clk/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for _708_/Y (TIEHI_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_7__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload4/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload2/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload3/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload0/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_3__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_5__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_1__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkload1/A (INVx1_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_6__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_3_0__f_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_1_1__f_clk/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_0_clk_regs/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_0_clk/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_regs_0_clk/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for clkbuf_1_0__f_clk/A (BUFx2_ASAP5_65t_R).
+[ERROR DRT-0073] No access point for u_im/clk (sram_512x32).
+[ERROR DRT-0073] No access point for u_l1/clk (sram_1024x32).
+DRT-0073
+    while executing
+"drt::detailed_route_cmd $output_maze $output_drc  $output_guide_coverage $db_process_node $enable_via_gen $droute_end_iter  $via_in_pin_bottom_layer $..."
+    (procedure "detailed_route" line 121)
+    invoked from within
+"detailed_route -output_drc $out/5_route_drc.rpt -verbose 1"
+    (file "flow/openroad.tcl" line 135)
