@@ -39,8 +39,8 @@ library (asap5_cells_tt) {
   }
 
   cell (INVx1_ASAP5_65t_R) {
-    area : 0.1768;
-    cell_leakage_power : 3.54;
+    area : 0.2294;
+    cell_leakage_power : 4.59;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -74,8 +74,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (BUFx2_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -109,8 +109,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (NAND2xp5_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -169,8 +169,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (NOR2xp33_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -229,8 +229,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (AND2x1_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -289,8 +289,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (OR2x1_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -349,8 +349,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (XOR2x1_ASAP5_65t_R) {
-    area : 0.5304;
-    cell_leakage_power : 10.61;
+    area : 0.6881;
+    cell_leakage_power : 13.76;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -409,8 +409,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (XNOR2x1_ASAP5_65t_R) {
-    area : 0.5304;
-    cell_leakage_power : 10.61;
+    area : 0.6881;
+    cell_leakage_power : 13.76;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -469,8 +469,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (MUX2x1_ASAP5_65t_R) {
-    area : 0.5304;
-    cell_leakage_power : 10.61;
+    area : 0.6881;
+    cell_leakage_power : 13.76;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -554,8 +554,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (AOI21x1_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -639,8 +639,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (OAI21x1_ASAP5_65t_R) {
-    area : 0.3536;
-    cell_leakage_power : 7.07;
+    area : 0.4588;
+    cell_leakage_power : 9.18;
     pin (A) {
       direction : input;
       capacitance : 0.00120;
@@ -724,8 +724,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (TIEHI_ASAP5_65t_R) {
-    area : 0.1768;
-    cell_leakage_power : 3.54;
+    area : 0.2294;
+    cell_leakage_power : 4.59;
     pin (Y) {
       direction : output;
       function : "1";
@@ -734,8 +734,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (TIELO_ASAP5_65t_R) {
-    area : 0.1768;
-    cell_leakage_power : 3.54;
+    area : 0.2294;
+    cell_leakage_power : 4.59;
     pin (Y) {
       direction : output;
       function : "0";
@@ -744,8 +744,8 @@ library (asap5_cells_tt) {
     }
   }
   cell (DFFHQNx1_ASAP5_65t_R) {
-    area : 1.4144;
-    cell_leakage_power : 42.43;
+    area : 1.8350;
+    cell_leakage_power : 55.05;
     ff (IQ, IQN) {
       clocked_on : "CK";
       next_state : "D";

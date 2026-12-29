@@ -1,0 +1,364 @@
+# ASAP5 physical flow: what works and what does not
+
+## 1. What the upstream ASAP5 PDK contains
+
+Source: `pdk/asap5` (shallow clone of
+The-OpenROAD-Project/asap5, commit 97962f3, `asap5PDK_r0p4`).
+
+It contains only:
+
+- Cadence OA layout/schematic databases for 4 standard cells
+  (`INVx1`, `NAND2xp5`, `NOR2xp33`, `DFFHQNx1`, suffix `_ASAP5_65t_R`) and
+  2 SRAM bitcells,
+- HSPICE transistor models under `models/hspice/`,
+- Calibre rule/deck skeletons and documentation.
+
+It has **no LEF, no Liberty, no GDS, no Calibre DRC/LVS decks**. The README
+in `pdk/asap5` says the standard cell library for synthesis and P&R is
+still to be released.
+
+## 2. Placeholder platform (`pdk/asap5_platform`)
+
+Because no abstract views exist, `flow/tools/gen_platform.py` generates
+clean-room placeholder abstracts:
+
+- `lef/asap5_tech.lef`: M1-M6 routing layers (routing pitch 0.064 um,
+  M6 0.096 um), V1-V5 cuts, on-grid default vias, site `asap5_sc`
+  (0.256 x 0.896 um). All pin, width and cut shapes are aligned to the
+  routing grid so TritonRoute pin access works.
+- `lef/asap5_cells.lef` + `lib/asap5_cells_tt.lib`: 16 synthetic cells
+  (INV, BUFx2, NAND2, NOR2, AND2, OR2, XOR2, XNOR2, MUX2, AOI21, OAI21,
+  DFF, TIEHI, TIELO, FILLx1, FILLx2), NLDM timing, area and capacitance.
+- `macros/lef/asap5_sram_macros.lef` + `macros/lib/asap5_sram_tt.lib`:
+  black-box macros `sram_1024x32` (22 x 22 um), `sram_512x32`
+  (16 x 22 um), `sram_64x16_1w1r` (12 x 12 um, async read, 1 write /
+  1 read) and `sram_64x32_1w5r` (12 x 46 um, async read, 1 write /
+  5 read ports).
+
+These views are **synthetic**. They are not extracted from the ASAP5 OA
+database and must not be used for sign-off.
+
+A separate prototype folder, `pdk/asap7_platform`, holds unmodified ASAP7 RVT
+LEF, Liberty and GDS views copied from the `openroad/orfs:latest` image. It is
+clearly labeled 7 nm placeholder data and is not valid for ASAP5 sign-off. The
+`pdk/asap5_platform` folder and the full-tile configuration are unchanged.
+The separate prototype configuration is `flow/configs/asap7_proto.env`
+(see section 5a).
+
+A separate prototype folder, `pdk/gt2n_platform`, holds a selected GT2N
+`w31_lvt` TT standard-cell view set copied from the `openroad/orfs:latest`
+image. It is clearly labeled 2 nm placeholder data and is not valid for
+sign-off or tape-out. The `pdk/asap5_platform` and `pdk/asap7_platform`
+folders and the full-tile configuration are unchanged. The separate
+prototype configuration is `flow/configs/gt2n_proto.env` (see section 5b).
+
+## 3. Flow wrapper (`flow/run.sh`)
+
+Runs inside Docker (`openroad/orfs:latest`, which has Yosys and OpenROAD).
+
+```bash
+flow/run.sh demo                         # smoke test (demo with both SRAM macros)
+flow/run.sh synth                        # Yosys synthesis of TOP (default tensix_tile)
+CFG=flow/configs/tile8_mem.env flow/run.sh synth # full 5-core reduced tile synth
+CFG=flow/configs/tile8_phys_smoke.env flow/run.sh pnr # small physical-topology route + GDS
+flow/run.sh route                        # OpenROAD only, reuses flow/out/synth.v
+```
+
+Environment / config: `TOP`, `CHPARAM` (comma separated `NAME=VALUE`),
+`CLOCK_PORT`, `CLOCK_PERIOD`, `UTIL`, `OUT_DIR`, `MACRO_PLACE_TCL`,
+`DO_CTS`, `DO_FILL`, `THREADS`, `SYNTH_OPTS`, `ABC_SCRIPT`, `RTL_GLOB`,
+`IMAGE`.
+
+`flow/run.sh` sources an optional config file first (`CFG=<file>`).
+`run.sh pnr` runs synthesis (with a light ABC script if `ABC_SCRIPT` is
+set), OpenROAD place/route, then `flow/tools/def2gds.py` (klayout pya) to
+build the GDS from `routed.def` and the platform LEF files.
+
+## 4. Full 5-core tile configuration (`flow/configs/tile8_mem.env`)
+
+Dedicated synthesis and floorplan configuration for `tensix_tile`. The
+netlist keeps all 5 PicoRV32 cores and both 5-port NoC routers. Only the
+matrix size, lane count and tile memory style are reduced:
+
+- `TILE=8`, `FPU_LANES=1`, `SFPU_LANES=1`, `MEM_MACRO=1`.
+- `MEM_MACRO=1` replaces the SrcA, SrcB and Dst flop arrays with SRAM
+  macros: `sram_64x16_1w1r` for SrcA and SrcB, and `sram_64x32_1w5r` for
+  Dst (1 write port shared by FPU/SFPU, 5 async read ports: 4 packers +
+  SFPU). The L1 scratchpad stays 4 x `sram_1024x32` and each core keeps
+  its `sram_512x32` instruction macro.
+- `SYNTH_OPTS="-noshare -noabc"` and
+  `ABC_SCRIPT="+strash;&get -n;&nf {D};&put"`: the light ABC script
+  skips the default `&dch/&nf` delay passes, which do not finish in
+  reasonable time on this design.
+- `UTIL=0.30`, `THREADS=6`. Macros are placed automatically in a
+  bottom-left row by `flow/openroad.tcl` (4 um spacing), with rows under
+  macros cut.
+
+The SFPU lane (`rtl/include/bf16_fp32.vh`, `sfpu_lane`) uses a compact
+fixed-point implementation with piecewise-linear tables (EXP 8 segments,
+SIN quarter-wave 8 segments, SQRT 16 segments, GELU 12 segments), 32-bit
+Q16.16 conversions and 32-bit datapaths (no 64-bit shifters).
+
+## 5. Small physical-topology configuration (`flow/configs/tile8_phys_smoke.env`)
+
+This configuration is **not the full tile netlist**. It uses
+`flow/phys_top/tile_phys_smoke.v` (top `tile_phys_smoke`), a small
+read/write wrapper around the three reduced-tile SRAM macros
+(2 x `sram_64x16_1w1r` + 1 x `sram_64x32_1w5r`, 429 standard cells).
+It exists only to exercise the macro floorplan, placeholder pin/via
+geometry, TritonRoute detailed routing and GDS generation on the ASAP5
+flow, because the full 84,860-cell tile is too large for OpenROAD PnR in
+reasonable time on this machine. It is clearly labeled in the file name,
+the config comment, the top module comment and the output directory
+`flow/out_tile8_phys_smoke/`.
+
+## 5a. Separate 7 nm ASAP7-derived prototype configuration (`flow/configs/asap7_proto.env`)
+
+This separate configuration uses `pdk/asap7_platform` for LEF, Liberty and
+GDS views. It is clearly labeled 7 nm placeholder data and is not valid for
+ASAP5 sign-off. It does not change `pdk/asap5_platform` or
+`flow/configs/tile8_mem.env`.
+
+- `PLATFORM_TYPE=asap7`, `PLATFORM_DIR=pdk/asap7_platform`.
+- `TOP=asap7_proto_top` (`flow/phys_top/asap7_proto_top.v`), a small top
+  that instantiates the four tile SRAM macros (`sram_1024x32`, `sram_512x32`,
+  2 x `sram_64x16_1w1r`, `sram_64x32_1w5r`) plus standard-cell logic
+  (765 cells after synthesis).
+- `OUT_DIR=flow/out_asap7_proto`, `UTIL=0.18`, `THREADS=4`.
+- Run: `CFG=flow/configs/asap7_proto.env flow/run.sh pnr`.
+- The prototype platform has synthetic 7 nm placeholder SRAM macro views,
+  generated by `flow/tools/gen_asap7_macros.py`:
+  `pdk/asap7_platform/macros/lef/asap7_sram_macros_placeholder.lef`,
+  `pdk/asap7_platform/macros/lib/asap7_sram_macros_placeholder_tt.lib` and
+  `pdk/asap7_platform/gds/asap7_sram_macros_placeholder.gds`. They are not
+  extracted from ASAP7 or ASAP5 and are not valid for sign-off.
+- `flow/run.sh` uses the ASAP7 NLDM Liberty files, the ASAP7 gate map
+  `flow/tools/asap7_gate_map.v`, and passes `PLATFORM_TYPE=asap7` to
+  OpenROAD. `flow/openroad.tcl` reads the ASAP7 tech/cell/macro LEF and the
+  five NLDM cell Liberty files plus the placeholder macro Liberty file, uses
+  site `asap7sc7p5t`, `flow/platforms/asap7/make_tracks.tcl`, and ASAP7
+  CTS/filler cells. `flow/tools/def2gds.py` copies standard-cell shapes from
+  `pdk/asap7_platform/gds/asap7sc7p5t_28_R_220121a.gds` and macro shapes from
+  `pdk/asap7_platform/gds/asap7_sram_macros_placeholder.gds`.
+- Observed prototype run: synthesis 765 cells (141 `AND2x2`, 351 `XOR2x1`,
+  102 `INVx1`, 70 `OR2x2`, 48 `DFFHQNx1`, 48 `TIELOx1`, 1 x `sram_1024x32`,
+  1 x `sram_512x32`, 2 x `sram_64x16_1w1r`, 1 x `sram_64x32_1w5r`); routed
+  DEF and `final.gds` written; detailed route complete
+  (`FLOW_DETAILED_ROUTE=1`, 0 violations, 6,719 vias, 14,985 um wire).
+  KLayout inspection of `final.gds`: one top cell `asap7_proto_top`, 23
+  cells, 34 layers, top size 103.343 x 103.343 um; macro shapes present:
+  `sram_1024x32` 160 shapes, `sram_512x32` 158, `sram_64x16_1w1r` 98,
+  `sram_64x32_1w5r` 466; macro instances are 1 x `sram_1024x32`,
+  1 x `sram_512x32`, 2 x `sram_64x16_1w1r` and 1 x `sram_64x32_1w5r`.
+
+## 5b. Separate 2 nm GT2N-derived prototype configuration (`flow/configs/gt2n_proto.env`)
+
+This separate configuration is a small 2 nm GT2N placeholder prototype. It
+uses the GT2N platform views from the `openroad/orfs:latest` image, copied
+into `pdk/gt2n_platform`, plus synthetic placeholder SRAM macro views for the
+four tile macros. All 2 nm data is clearly labeled placeholder data and is not
+valid for sign-off, tape-out, or fabrication. It does not change
+`pdk/asap5_platform`, `pdk/asap7_platform`, or `flow/configs/tile8_mem.env`.
+
+- `PLATFORM_TYPE=gt2n`, `PLATFORM_DIR=pdk/gt2n_platform`.
+- `TOP=gt2n_proto_top` (`flow/phys_top/gt2n_proto_top.v`), a small top that
+  instantiates the four tile SRAM macros (5 instances: `sram_1024x32`,
+  `sram_512x32`, two `sram_64x16_1w1r` and one `sram_64x32_1w5r`) and a
+  small XOR logic cone.
+- `OUT_DIR=flow/out_gt2n_proto`, `UTIL=0.16`, `THREADS=4`.
+- `RTL_GLOB` includes `flow/phys_top/gt2n_proto_top.v`,
+  `rtl/macros/sram_64x16_1w1r.v` and `rtl/macros/sram_64x32_1w5r.v`; the
+  other two macro declarations come from `flow/blackbox/`.
+- Run: `CFG=flow/configs/gt2n_proto.env flow/run.sh pnr`.
+- Reduced-tile smoke run: `CFG=flow/configs/gt2n_tile_smoke.env flow/run.sh pnr`
+  uses `flow/phys_top/gt2n_tile_smoke.v`, a small reduced-tile block with a
+  reset state machine, address/data registers, and controlled reads/writes
+  around the same five placeholder SRAM macro instances.
+- The larger GT2N tile target is the full 5-core `tensix_tile`
+  configuration: `flow/configs/gt2n_tile8_mem.env` mirrors `tile8_mem.env`
+  on the GT2N placeholder platform with `TOP=tensix_tile` and
+  `CHPARAM="TILE=8,FPU_LANES=1,SFPU_LANES=1,MEM_MACRO=1"`. See the observed
+  full-tile result below.
+- Separate 12-macro experiment (not the larger tile target):
+  `CFG=flow/configs/gt2n_exp12macro.env flow/run.sh pnr` uses
+  `flow/phys_top/gt2n_tile_large.v`, a 12-macro block with the full tile
+  macro mix (4 L1, 5 IMEM, 2 Src, 1 Dst) plus a reset state machine,
+  address/data registers, and an accumulator. It is a separate experiment,
+  not the full 5-core `tensix_tile` netlist.
+- Platform views: standard-cell `lef/gt2_tech.lef`,
+  `lef/gt2_6t_w31_lvt.lef`, `lib/gt2_6t_w31_lvt_tt_0p7v25c.lib`,
+  `gds/gt2_6t_std_cells_w31_lvt.gds` (single flavor `w31_lvt`, TT, 0.7 V,
+  25 C, 72 cells), plus synthetic placeholder SRAM macro views
+  `macros/lef/gt2n_sram_macros_placeholder.lef`,
+  `macros/lib/gt2n_sram_macros_placeholder_tt.lib` and
+  `gds/gt2n_sram_macros_placeholder.gds` generated by
+  `flow/tools/gen_gt2n_macros.py`. `flow/platforms/gt2n/gt2n_gds.lyt` is the
+  placeholder KLayout tech file; `flow/platforms/gt2n/setRC.tcl` holds the
+  GT2N wire RC estimates.
+- `flow/run.sh` uses the GT2N Liberty file with Yosys `dfflibmap`, `abc` and
+  `hilomap` to `gt2_6t_tiehigh_w31_lvt` / `gt2_6t_tielow_w31_lvt`. OpenROAD
+  reads the GT2N standard-cell and placeholder macro LEF/Liberty views, uses
+  site `gt2_6t` (0.042 x 0.144 um), pins on M2/M3, routing layers M2-M5,
+  fillers `gt2_6t_filler_w31_lvt`, and GT2N wire RC estimates. The GT2N macro
+  auto-placement uses two rows on the GT2N site, row and M4 track grids.
+- The GT2N branch sources `flow/platforms/gt2n/global_connect.tcl`,
+  `tapcell.tcl`, and `pdn.tcl`. It inserts `gt2_6t_tapbspdn_w31_lvt`
+  tap/endcap cells and a simple backside grid: BPR followpins, BM1/BM2
+  stripes, BPR-BM1 and BM1-BM2 connections, and BM2 power pins. The
+  placeholder macros have BPR `vdd`/`vss` rails and M4 signal pins. A final
+  `global_connect` after CTS and filler placement updates the `vdd`/`vss`
+  connections. The `vdd`/`vss` SPECIALNETS in `routed.def` use wildcard
+  connections `( * vdd )` and `( * vss )`, so all instance power pins are
+  connected, including CTS buffers, fillers, and tap/endcap cells.
+- `flow/tools/def2gds.py` copies standard-cell shapes from
+  `pdk/gt2n_platform/gds/gt2_6t_std_cells_w31_lvt.gds` and placeholder macro
+  shapes from   `pdk/gt2n_platform/gds/gt2n_sram_macros_placeholder.gds`. It
+  also adds one top-level BPR bridge strip per macro rail y band in the GT2N
+  branch (5 strips for proto/smoke, 6 for the 12-macro experiment). Each
+  strip spans one macro rail y band and joins the fixed macro BPR `vdd`/`vss`
+  rails to the existing BPR followpins on the same row boundary (same net).
+  This fixes the earlier floating macro BPR rails without changing frontside
+  routing.
+- Observed prototype run: synthesis exit 0, 267 GT2N standard cells (6
+  `gt2_6t_inv_x1_w31_lvt`, 218 `gt2_6t_xnor2_x1_w31_lvt`, 38
+  `gt2_6t_xor2_x1_w31_lvt`; standard-cell area 10.911 um^2) plus 5 macro
+  instances. Route exit 0 (`FLOW_DETAILED_ROUTE=1`, 0 violations, 3,363
+  signal vias, 4,024 um wire). KLayout inspection of `final.gds`: one top
+  cell `gt2n_proto_top`, 18 cells, 38 layers, top size 27.06 x 27.06 um;
+  the four macro masters are present with 5 instances, plus 735 tap/endcap
+  instances and 40,836 filler instances. Top-level backside grid shapes are
+  present on BPR, BM1, and BM2, plus the 5 top-level BPR bridge strips (166
+  top-level BPR shapes total). OpenROAD DRT still logs `DRT-0122` for the BPR
+  cell pins because TritonRoute skips layers marked `LEF58_BACKSIDE` while
+  routing frontside signals. This is not a missing power grid: the BPR pins
+  are connected by the tap/endcap cells, the BPR/BM1/BM2 grid and the macro
+  BPR bridge strips.
+- Macro BPR connectivity check on the new `final.gds` (KLayout `pya`): all 10
+  macro BPR rails (top `vdd` and bottom `vss` for each of 5 macros) overlap a
+  top-level BPR grid shape. No top-level BPR shape overlaps both `vdd` and
+  `vss` macro rails. The BPR grid overlaps BV0 cuts that overlap BM1, and BM1
+  overlaps BV1 cuts that overlap BM2. This proves each macro rail is
+  physically connected to the BPR/BM1/BM2 backside grid. The same rail and
+  short checks are scripted in `flow/tools/check_gt2n_bpr.py`; `flow/run.sh`
+  runs them after every GT2N GDS merge and fails the run if they fail.
+- Reduced-tile smoke run (`flow/out_gt2n_tile_smoke`): synthesis 648 cells
+  (643 standard cells including 83 `gt2_6t_dffasync_x1_w31_lvt`, plus 5 macro
+  instances; standard-cell area 31.643 um^2). Detailed route exit 0
+  (`FLOW_DETAILED_ROUTE=1`, 0 violations, 6,452 vias, 5,224 um wire) with
+  final design area 463 um^2 at 70% utilization. `final.gds` has one top cell
+  `gt2n_tile_smoke`, 32 cells, 36 layers, and top size 29.716 x 29.716 um;
+  it has 5 macro instances, 1,000 tap/endcap instances, and 57,872 filler
+  instances. The BPR check passed: 5 macro instances, 10 rails, 184 top-level
+  BPR shapes, 0 `vdd`/`vss` shorting shapes. PR #34 DRC on this `final.gds`
+  reports only `SDCON.2`: 649 hits total (642 `gt2n_tile_smoke`, 3
+  `gt2_6t_inv_x6_w31_lvt`, 2 `gt2_6t_inv_x8_w31_lvt:m0`, 1
+  `gt2_6t_inv_x10_w31_lvt`, 1 `gt2_6t_nor3_x1_w31_lvt`). No other rules fire
+  and the bridge strips and placeholder macros add no hits.
+- Separate 12-macro experiment (`flow/out_gt2n_tile_large`, config
+  `flow/configs/gt2n_exp12macro.env`): synthesis 990
+  cells (978 standard cells including 99 `gt2_6t_dffasync_x1_w31_lvt`, plus
+  12 macro instances; standard-cell area 46.346 um^2). Detailed route exit 0
+  (`FLOW_DETAILED_ROUTE=1`, 0 violations, 10,706 vias, 15,694 um wire); core
+  area 2,544.394 um^2, final design area 2,110 um^2 at 83% utilization.
+  `final.gds` has one top cell `gt2n_tile_large`, 30 cells, and size
+  54.5175 x 54.5175 um; it has 12 macro instances, 840 endcaps and 3,315
+  tapcells, and 304,371 filler instances. The GDS merge added 6 top-level
+  BPR bridge strips. The BPR check passed: 12 macro instances, 24 rails
+  (12 `vdd`, 12 `vss`), 427 top-level BPR shapes, 0 `vdd`/`vss` shorting
+  shapes. PR #34 DRC on this `final.gds` reports only `SDCON.2`: 1,221 hits
+  total (1,210 `gt2n_tile_large`, 5 `gt2_6t_inv_x12_w31_lvt:r0`, 3
+  `gt2_6t_inv_x10_w31_lvt`, 1 `gt2_6t_buf_x4_w31_lvt:m90`, 1
+  `gt2_6t_ao21_x1_w31_lvt:r0`, 1 `gt2_6t_inv_x12_w31_lvt:m90`). No other
+  rules fire and the placeholder macros add no hits.
+- Full 5-core GT2N tile target (`flow/configs/gt2n_tile8_mem.env`): synthesis
+  produced 128,861 cells (including 12 macro instances; standard-cell area
+  4,455.678 um^2). PnR was stopped during detailed route at 40% with 13,774
+  violations and about 4.1 GB container memory. This full-tile run did not
+  finish, so it has no final GDS, BPR check, or PR #34 DRC result.
+
+### GT2N PR #34 KLayout DRC check
+
+I ran the KLayout DRC deck from GT2N PR #34
+(`experimental/openchar/flow/gt2n_fe.drc`, branch `aloshdenny:openchar`) on
+`flow/out_gt2n_proto/final.gds` with KLayout 0.30.13. This is the transcribed
+front-end + M0/V0/M1 deck; it is not the official ICV deck.
+
+- Rule hits: only `SDCON.2` (SDCON tip-to-tip spacing >= 20 nm), with 492
+  hits: 489 items reported under `gt2n_proto_top`, 2 under
+  `gt2_6t_inv_x6_w31_lvt`, and 1 under `gt2_6t_buf_x4_w31_lvt:m0`.
+- All other rules in the deck report 0 hits. The placeholder macro views did
+  not add hits under this deck.
+- PR #34 DRC was rerun on the new `final.gds` with the 5 BPR bridge strips:
+  it still reports only `SDCON.2` with 492 hits (489 `gt2n_proto_top`, 2
+  `gt2_6t_inv_x6_w31_lvt`, 1 `gt2_6t_buf_x4_w31_lvt:m0`). The bridge strips
+  add no hits.
+- The PR author describes `SDCON.2` as a same-net false positive of the
+  transcription on shipped cells. This prototype does not use
+  `gt2_6t_mux2_x1`, but `SDCON.2` still fires on the used cells.
+
+One-command run: `flow/run_gt2n_drc.sh` downloads the PR #34 deck and
+KLayout 0.30.13, runs the deck on `flow/out_gt2n_tile8/final.gds`, copies the
+report to `<gds dir>/pr34_drc.lyrdb`, and prints the hits per rule. Pass
+another GDS as the first argument (for example
+`flow/run_gt2n_drc.sh flow/out_gt2n_tile_smoke/final.gds`). All 2 nm GT2N
+data here is placeholder data, not valid for sign-off, tape-out, or
+fabrication, and the deck limits below still apply.
+
+Deck coverage limits:
+
+- It does not check M2-M13 signal routing. The prototype M2-M5 routing is
+  not checked.
+- It does not check the backside grid layers BM1, BM2, BM3, BM4, BV0-BV4 or
+  BRDL. Only limited BPR/VBPR interactions are checked.
+- It does not transcribe layer-must-not-bend rules, `DUMMY.5`, Vt implant
+  rules, or all other ICV runset rules.
+- It does not check connectivity, LVS, antenna, density, or full foundry
+  sign-off. The deck is not verified against the official ICV deck.
+
+## 6. GDS generation
+
+`flow/tools/def2gds.py` reads `routed.def` with the tech/cell/macro LEF
+files and the KLayout tech file selected by `--platform-type` and
+`--platform-dir` (`flow/platforms/asap5/asap5_gds.lyt`,
+`flow/platforms/asap7/asap7_gds.lyt` or
+`flow/platforms/gt2n/gt2n_gds.lyt`). It first reads the DEF to create the
+hierarchy and via cells. For `asap5`, it re-reads the cell and macro LEF
+files with `skip_duplicate_macros=True` to attach the synthetic LEF pin,
+rail and obstruction shapes to the standard-cell and SRAM macro cells. For
+`asap7`, it copies standard-cell shapes from the platform cell GDS and
+placeholder macro shapes from the platform macro GDS. For `gt2n`, it copies
+standard-cell shapes from the platform GT2N cell GDS and placeholder macro
+shapes from the platform macro GDS, then adds top-level BPR bridge strips that
+connect the macro BPR rails to the BPR followpins. It removes cells that
+are not used under the top cell, checks that the GDS has only one top cell,
+and writes `final.gds`. The GDS therefore includes the cell shapes, any
+macro shapes, the `VIA_*` via cells and the routing shapes, with one top
+cell. It is run inside the Docker image with
+`/opt/orfs-python/bin/python3`.
+
+## 7. Observed results
+
+| Run | Result |
+| --- | --- |
+| `flow/run.sh demo` | exit 0. Demo with both SRAM macros; detailed route completes (`FLOW_DETAILED_ROUTE=1`, 0 violations) and `def2gds.py` writes a GDS with standard cells, via cells and macros. |
+| Simulation tests (`tools/run_tests.sh`: `tb_sfpu`, `tb_noc_router`, `tb_tile`, `tb_tile_mem`, `tb_tile32`) | All pass with the compact SFPU and the full 5-core `MEM_MACRO` tile configuration. |
+| `CFG=flow/configs/tile8_mem.env flow/run.sh synth` | exit 0. Full 5-core tile netlist in `flow/out_tile8/synth.v`: 84,860 cells, chip area 60,631.01 um^2, 4 x `sram_1024x32`, 5 x `sram_512x32`, 2 x `sram_64x16_1w1r`, 1 x `sram_64x32_1w5r`. Log: `flow/out_tile8/synth.log`. |
+| `CFG=flow/configs/tile8_phys_smoke.env flow/run.sh pnr` | exit 0. Small physical-topology top (429 cells + 3 tile SRAM macros): CTS, detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations, 12,506 um wire, 2,752 vias), `flow/out_tile8_phys_smoke/routed.def` and `final.gds` written. KLayout inspection: one top cell `tile_phys_smoke`, 19 cells, 14 layers, top size 62.523 x 62.523 um; LEF shapes present in standard cells (for example `INVx1` 9 shapes, `DFFHQNx1` 11) and macros (`sram_64x16_1w1r` 99 shapes, `sram_64x32_1w5r` 467 shapes), plus 2,752 via-cell instances. Log: `flow/out_tile8_phys_smoke/openroad.log`. |
+| `CFG=flow/configs/gt2n_proto.env flow/run.sh pnr` | exit 0. Small 2 nm GT2N placeholder prototype that instantiates the four tile SRAM macros (5 instances) with synthetic placeholder macro views plus 267 standard-cell XOR logic cells: detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations, 3,363 vias, 4,024 um wire), `flow/out_gt2n_proto/final.gds` written (one top cell `gt2n_proto_top`, 18 cells, 38 layers, 27.06 x 27.06 um; 735 tap/endcap and 40,836 filler instances; 5 top-level BPR bridge strips connect all 10 macro BPR rails to the BPR/BM1/BM2 grid). PR #34 DRC on `final.gds`: 492 `SDCON.2` hits, no other rules, no macro hits. |
+| `CFG=flow/configs/gt2n_tile_smoke.env flow/run.sh pnr` | exit 0. Small 2 nm GT2N reduced-tile block with 83 flip-flops and read/write control around 5 placeholder SRAM macro instances: 643 standard cells + 5 macros, detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations, 6,452 vias, 5,224 um wire), `flow/out_gt2n_tile_smoke/final.gds` written (one top cell `gt2n_tile_smoke`, 32 cells, 36 layers, 29.716 x 29.716 um; 1,000 tap/endcap and 57,872 filler instances). BPR check PASS. PR #34 DRC: 649 `SDCON.2` hits, no other rules, no macro hits. |
+| `CFG=flow/configs/gt2n_exp12macro.env flow/run.sh pnr` | exit 0. Separate 2 nm GT2N 12-macro experiment (not the larger tile target) with 12 placeholder SRAM macros (full tile macro mix) and 978 standard cells including 99 flip-flops: synthesis standard-cell area 46.346 um^2; detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations, 10,706 vias, 15,694 um wire); `flow/out_gt2n_tile_large/final.gds` written (one top cell `gt2n_tile_large`, 30 cells, 54.5175 x 54.5175 um; 840 endcaps, 3,315 tapcells, 304,371 fillers; 6 BPR bridge strips). BPR check PASS (12 macros, 24 rails, 427 top BPR shapes, 0 shorting shapes). PR #34 DRC: 1,221 `SDCON.2` hits, no other rules, no macro hits. |
+| Full tile PnR (`tile8_mem.env` through OpenROAD detailed route/GDS) | **Not completed.** The 84,860-cell netlist is too large for detailed placement/routing in reasonable time on this host. The full-tile macro floorplan is defined in the config; routing and GDS are verified with the clearly labeled physical-topology smoke configuration above. |
+| Larger GT2N tile target: full 5-core GT2N tile attempt (`gt2n_tile8_mem.env`) | **Not completed.** The larger GT2N tile target is the full 5-core tile. Synthesis produced 128,861 cells and 12 macros; PnR was stopped during detailed route at 40% with 13,774 violations and about 4.1 GB container memory. No final GDS, BPR check, or PR #34 DRC result for the full tile. |
+
+## 8. Synthesis notes
+
+- RTL is Verilog-2001 (`rtl/*.v`) plus `third_party/picorv32/picorv32.v`.
+  Files under `rtl/` are read with `-sv -DSYNTHESIS`. With `SYNTHESIS`
+  defined, `rtl/macros/sram_*.v` become black-box modules; Yosys links
+  them to the LEF/LIB macros of the same name.
+- `flow/run.sh` reads all `rtl/**/*.v` automatically, plus PicoRV32.
+- Always pass `-noabc` to Yosys `synth` for this design or set
+  `ABC_SCRIPT`; the default `synth` ABC pass stalls on the tile.
+- `gen_platform.py` had an extra closing brace in the SRAM Liberty output
+  (`OUT_TIMING`), which made OpenROAD reject the macro LIB; it is fixed
+  and the platform files were regenerated.

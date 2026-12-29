@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Regenerate firmware/vectors and run every simulation testbench.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mkdir -p build
+
+python tools/gen_vectors.py
+python tools/gen_fw.py --tile 8
+python tools/gen_fw.py --tile 32 --suffix _t32
+
+RTL="third_party/picorv32/picorv32.v rtl/macros/sram_1024x32.v rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v rtl/macros/sram_64x32_1w5r.v rtl/noc_router.v rtl/l1_arbiter.v rtl/unpacker.v rtl/packer.v rtl/riscv_core.v rtl/fpu_matmul.v rtl/sfpu.v rtl/tile_ctrl.v rtl/tensix_tile.v"
+
+echo "== tb_gt2n_tile_smoke =="
+iverilog -g2012 -I rtl -o build/tb_gt2n_tile_smoke \
+  flow/phys_top/gt2n_tile_smoke.v rtl/macros/sram_1024x32.v \
+  rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v \
+  rtl/macros/sram_64x32_1w5r.v tb/tb_gt2n_tile_smoke.v
+vvp build/tb_gt2n_tile_smoke | grep -E "PASS|FAIL"
+
+echo "== tb_fpu =="
+iverilog -g2012 -I rtl -o build/tb_fpu rtl/fpu_matmul.v tb/tb_fpu.v
+vvp build/tb_fpu | grep -E "PASS|FAIL|MISMATCH"
+
+echo "== tb_sfpu =="
+iverilog -g2012 -I rtl -o build/tb_sfpu rtl/sfpu.v tb/tb_sfpu.v
+vvp build/tb_sfpu | grep -E "PASS|FAIL|DONE"
+
+echo "== tb_noc_router =="
+bash tools/run_router_test.sh | tail -n 1
+
+echo "== tb_tile (TILE=8) =="
+iverilog -g2012 -I rtl -o build/tb_tile $RTL tb/tb_tile.v
+vvp build/tb_tile | grep -E "PASS|FAIL|L1|TX|RX"
+
+echo "== tb_tile_mem (TILE=8, MEM_MACRO=1, lanes=1) =="
+iverilog -g2012 -I rtl -o build/tb_tile_mem $RTL tb/tb_tile_mem.v
+vvp build/tb_tile_mem | grep -E "PASS|FAIL|L1|TX|RX"
+
+echo "== tb_tile32 (TILE=32) =="
+iverilog -g2012 -I rtl -o build/tb_tile32 $RTL tb/tb_tile32.v
+vvp build/tb_tile32 | grep -E "PASS|FAIL|L1|TX|RX"

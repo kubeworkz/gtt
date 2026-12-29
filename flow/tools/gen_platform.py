@@ -18,15 +18,19 @@ ROOT = FLOW.parent
 PLAT = ROOT / "pdk" / "asap5_platform"
 
 # ---------------------------------------------------------------- geometry
-DBU = 1000                       # database units per micron
-SITE_W = 0.2                     # um  (placeholder, ~5 CPP)
-CELL_H = 0.884                   # um  (34 tracks at 26 nm pitch)
-RAIL_H = 0.052                   # um  power rail height on M1 (2 tracks)
-PIN = 0.026                      # um  square signal pin on M2
-PITCH = 0.026                    # um  M1-M5 / V1-V5 pitch
-WIDTH = 0.013                    # um  M1-M5 / V1-V5 width
-PITCH_M6 = 0.040                 # um  M6 pitch
-WIDTH_M6 = 0.020                 # um  M6 width
+DBU = 1000                       # database units per micron (1 nm grid; all shapes on grid)
+SITE_W = 0.256                   # um  (4 M2 tracks at 64 nm pitch)
+CELL_H = 0.896                   # um  (14 M1 tracks at 64 nm pitch)
+RAIL_H = 0.064                   # um  power rail height on M1 (1 track)
+PIN = 0.128                      # um  square signal pin on M2 (2 tracks)
+PITCH = 0.064                    # um  M1-M5 pitch (placeholder, relaxed from the published
+                                 #     26 nm pitch so vias and pin access are DRC-clean)
+WIDTH = 0.032                    # um  M1-M5 width
+CUT = 0.016                      # um  V1-V5 cut width
+PITCH_M6 = 0.096                 # um  M6 pitch
+WIDTH_M6 = 0.048                 # um  M6 width
+VIA_PAD = 0.016                  # um  half-size of the default-via metal pad (M1-M5)
+VIA_CUT = 0.008                  # um  half-size of the default-via cut
 VDD = 0.70
 
 
@@ -73,21 +77,41 @@ STYLE = {
 }
 
 
+def _track(k):
+    """Coordinate of routing track k (track 0 is at PITCH/2)."""
+    return PITCH / 2 + PITCH * k
+
+
 def signal_pins(width, inputs, output):
-    """Place signal pins on M2 inside the cell. Returns {name: (x, y)}."""
+    """Place signal pins centred on M2/M3 track intersections.
+
+    Returns {name: (x, y)}.  Pins are 26 nm squares centred on a track
+    intersection so OpenROAD's detailed router always finds an access point.
+    """
     names = list(inputs) + ([output] if output else [])
     res = {}
-    x0, x1 = 0.06, width - 0.06
-    y_in, y_out = 0.32, 0.58
+    # keep the whole pin (PIN/2) at least PITCH/2 from the cell edge
+    kmin = 1
+    while _track(kmin) - PIN / 2 < PITCH / 2:
+        kmin += 1
+    kmax = kmin
+    while _track(kmax + 1) + PIN / 2 <= width - PITCH / 2:
+        kmax += 1
+    y_in = _track(9)    # 0.608 um
+    y_out = _track(4)   # 0.288 um
     nin = len(inputs)
     for i, n in enumerate(inputs):
         if nin == 1:
-            x = (x0 + x1) / 2
+            k = (kmin + kmax) // 2
         else:
-            x = x0 + (x1 - x0) * i / (nin - 1)
-        res[n] = (x, y_in)
+            k = kmin + (kmax - kmin) * i // (nin - 1)
+        res[n] = (_track(k), y_in)
     if output:
-        res[output] = ((x0 + x1) / 2, y_out)
+        k = (kmin + kmax) // 2
+        if output in res:
+            k = kmin
+            res[names[0]] = (_track(kmax), y_in)
+        res[output] = (_track(k), y_out)
     return res
 
 
@@ -104,7 +128,8 @@ def gen_tech_lef():
     w("END UNITS")
     w("MANUFACTURINGGRID 0.001 ;")
     w("")
-    # 6 routing layers.  M1-M5 follow ASAP5 published 26 nm pitch / 13 nm width.
+    # 6 routing layers, interleaved with their cut layers (M1,V1,M2,V2,...).
+    # M1-M5 follow the published ASAP5 26 nm pitch / 13 nm width.
     layers = [
         ("M1", "HORIZONTAL", PITCH, WIDTH),
         ("M2", "VERTICAL",   PITCH, WIDTH),
@@ -113,37 +138,36 @@ def gen_tech_lef():
         ("M5", "HORIZONTAL", PITCH, WIDTH),
         ("M6", "VERTICAL",   PITCH_M6, WIDTH_M6),
     ]
-    for name, d, pitch, width in layers:
+    for idx, (name, d, pitch, width) in enumerate(layers):
         w("LAYER %s" % name)
         w("  TYPE ROUTING ;")
         w("  DIRECTION %s ;" % d)
         w("  PITCH %s ;" % fmt(pitch))
         w("  WIDTH %s ;" % fmt(width))
         w("  SPACING %s ;" % fmt(width))
-        w("  AREA 0.0004 ;")
+        w("  AREA 0.0010 ;")
+        w("  OFFSET %s %s ;" % (fmt(pitch / 2), fmt(pitch / 2)))
         w("END %s" % name)
         w("")
-    for i in range(1, 6):
-        w("LAYER V%d" % i)
-        w("  TYPE CUT ;")
-        w("  WIDTH %s ;" % fmt(WIDTH))
-        w("  SPACING %s ;" % fmt(WIDTH))
-        w("END V%d" % i)
-        w("")
-    # default vias (enclosure = half width)
+        if idx < 5:
+            w("LAYER V%d" % (idx + 1))
+            w("  TYPE CUT ;")
+            w("  WIDTH %s ;" % fmt(CUT))
+            w("  SPACING %s ;" % fmt(CUT))
+            w("END V%d" % (idx + 1))
+            w("")
+    # Default vias: metal pad = wire width (never violates spacing to a
+    # neighbour on the adjacent track), cut = half the wire width, on the 1 nm
+    # manufacturing grid.  Layer order is metal, square default vias.
+    pad = VIA_PAD         # 0.016 (pad is 0.032 = min width)
+    cut = VIA_CUT         # 0.008 (cut is 0.016 = min cut width)
     for i in range(1, 6):
         mlo, mhi = "M%d" % i, "M%d" % (i + 1)
-        enc_lo = WIDTH / 2
-        enc_hi = WIDTH / 2
+        pad_hi = WIDTH_M6 / 2 if mhi == "M6" else pad
         w("VIA VIA%d DEFAULT" % i)
-        if i % 2 == 1:   # M1 horizontal, V1 -> M2 vertical
-            w("  LAYER %s ; RECT %s %s %s %s ;" % (mlo, fmt(-0.019), fmt(-enc_lo), fmt(0.019), fmt(enc_lo)))
-            w("  LAYER V%d ; RECT %s %s %s %s ;" % (i, fmt(-WIDTH / 2), fmt(-WIDTH / 2), fmt(WIDTH / 2), fmt(WIDTH / 2)))
-            w("  LAYER %s ; RECT %s %s %s %s ;" % (mhi, fmt(-enc_hi), fmt(-0.019), fmt(enc_hi), fmt(0.019)))
-        else:
-            w("  LAYER %s ; RECT %s %s %s %s ;" % (mlo, fmt(-enc_lo), fmt(-0.019), fmt(enc_lo), fmt(0.019)))
-            w("  LAYER V%d ; RECT %s %s %s %s ;" % (i, fmt(-WIDTH / 2), fmt(-WIDTH / 2), fmt(WIDTH / 2), fmt(WIDTH / 2)))
-            w("  LAYER %s ; RECT %s %s %s %s ;" % (mhi, fmt(-0.019), fmt(-enc_hi), fmt(0.019), fmt(enc_hi)))
+        w("  LAYER %s ; RECT %s %s %s %s ;" % (mlo, fmt(-pad), fmt(-pad), fmt(pad), fmt(pad)))
+        w("  LAYER V%d ; RECT %s %s %s %s ;" % (i, fmt(-cut), fmt(-cut), fmt(cut), fmt(cut)))
+        w("  LAYER %s ; RECT %s %s %s %s ;" % (mhi, fmt(-pad_hi), fmt(-pad_hi), fmt(pad_hi), fmt(pad_hi)))
         w("END VIA%d" % i)
         w("")
     w("SITE asap5_sc")
@@ -234,8 +258,9 @@ def gen_cells_lef():
     w("      RECT 0.000 0.000 %s %s ;" % (fmt(width), fmt(RAIL_H)))
     w("    END")
     w("  END VSS")
-    for pname, x, y, direction in [("D", 0.30, 0.32, "INPUT"), ("CK", 0.60, 0.32, "INPUT"),
-                                   ("Q", 1.00, 0.58, "OUTPUT")]:
+    for pname, x, y, direction in [("D", _track(4), _track(11), "INPUT"),
+                                   ("CK", _track(12), _track(11), "INPUT"),
+                                   ("Q", _track(28), _track(23), "OUTPUT")]:
         w("  PIN %s" % pname)
         w("    DIRECTION %s ;" % direction)
         w("    USE SIGNAL ;")
@@ -416,28 +441,45 @@ def gen_cells_lib():
 
 
 # ---------------------------------------------------------------- SRAM macros
-# Module names MUST match the RTL black-box module names used by synthesis.
+# Macro names and signal pins MUST match the RTL black-box modules:
+#   rtl/macros/sram_1024x32.v, sram_512x32.v, sram_64x16_1w1r.v, sram_64x32_1w5r.v
+# "read" is "clk" for a clocked-read single-port SRAM or "comb" for an
+# asynchronous-read register-file macro (raddr -> rdata combinational).
 SRAMS = [
-    # name, depth(words), width(bits), size_x, size_y
-    ("sram_1024x32", 1024, 32, 22.0, 22.0),
-    ("sram_512x32",   512, 32, 16.0, 22.0),
+    {"name": "sram_1024x32", "depth": 1024, "width": 32, "size": (22.0, 22.0),
+     "ins": [("clk", 1), ("en", 1), ("we", 1), ("addr", 10), ("wdata", 32)],
+     "outs": [("rdata", 32)], "read": "clk"},
+    {"name": "sram_512x32", "depth": 512, "width": 32, "size": (16.0, 22.0),
+     "ins": [("clk", 1), ("en", 1), ("we", 1), ("addr", 9), ("wdata", 32)],
+     "outs": [("rdata", 32)], "read": "clk"},
+    {"name": "sram_64x16_1w1r", "depth": 64, "width": 16, "size": (12.0, 12.0),
+     "ins": [("clk", 1), ("wen", 1), ("waddr", 6), ("wdata", 16), ("raddr", 6)],
+     "outs": [("rdata", 16)], "read": "comb"},
+    {"name": "sram_64x32_1w5r", "depth": 64, "width": 32, "size": (12.0, 46.0),
+     "ins": [("clk", 1), ("wen", 1), ("waddr", 6), ("wdata", 32),
+             ("raddr0", 6), ("raddr1", 6), ("raddr2", 6), ("raddr3", 6), ("raddr4", 6)],
+     "outs": [("rdata0", 32), ("rdata1", 32), ("rdata2", 32), ("rdata3", 32), ("rdata4", 32)],
+     "read": "comb"},
 ]
+MACRO_PIN = 0.180       # square signal pin on M3
 
 
-def sram_pins(name, depth, width, sx, sy):
-    aw = (depth - 1).bit_length()
-    ins = ["clk", "en", "we"] + [f"addr[{i}]" for i in range(aw)] + [f"wdata[{i}]" for i in range(width)]
-    outs = [f"rdata[{i}]" for i in range(width)]
-    pins = {}
-    n = len(ins)
-    for i, p in enumerate(ins):
-        y = 0.6 + (sy - 1.2) * i / max(1, n - 1)
-        pins[p] = (0.25, y, 0.25, y, "INPUT", "M3")
-    n = len(outs)
-    for i, p in enumerate(outs):
-        y = 0.6 + (sy - 1.2) * i / max(1, n - 1)
-        pins[p] = (sx - 0.25, y, sx - 0.25, y, "OUTPUT", "M3")
-    return aw, ins, outs, pins
+def sram_flat_pins(m):
+    """Flat list of (pin_name, dir) preserving bus bit order."""
+    pins = []
+    for nm, bits in m["ins"]:
+        if bits == 1:
+            pins.append((nm, "INPUT"))
+        else:
+            for i in range(bits):
+                pins.append((f"{nm}[{i}]", "INPUT"))
+    for nm, bits in m["outs"]:
+        if bits == 1:
+            pins.append((nm, "OUTPUT"))
+        else:
+            for i in range(bits):
+                pins.append((f"{nm}[{i}]", "OUTPUT"))
+    return pins
 
 
 def gen_macro_lef():
@@ -447,29 +489,38 @@ def gen_macro_lef():
     w('BUSBITCHARS "[]" ;')
     w('DIVIDERCHAR "/" ;')
     w("")
-    for name, depth, width, sx, sy in SRAMS:
-        aw, ins, outs, pins = sram_pins(name, depth, width, sx, sy)
+    for m in SRAMS:
+        name = m["name"]
+        sx, sy = m["size"]
+        pins = sram_flat_pins(m)
+        ins = [p for p, d in pins if d == "INPUT"]
+        outs = [p for p, d in pins if d == "OUTPUT"]
         w("MACRO %s" % name)
         w("  CLASS BLOCK ;")
         w("  FOREIGN %s 0 0 ;" % name)
         w("  ORIGIN 0 0 ;")
         w("  SIZE %s BY %s ;" % (fmt(sx), fmt(sy)))
         w("  SYMMETRY X Y R90 ;")
-        for pname, (x, y, px, py, direction, layer) in pins.items():
-            w("  PIN %s" % pname)
-            w("    DIRECTION %s ;" % direction)
-            w("    USE SIGNAL ;")
-            w("    PORT")
-            w("      LAYER %s ;" % layer)
-            w("      RECT %s %s %s %s ;" % (fmt(x - 0.10), fmt(y - 0.10), fmt(x + 0.10), fmt(y + 0.10)))
-            w("    END")
-            w("  END %s" % pname)
+        for side, names, x in (("in", ins, 0.60), ("out", outs, sx - 0.60)):
+            n = len(names)
+            for i, pname in enumerate(names):
+                y = 0.80 + (sy - 1.60) * i / max(1, n - 1)
+                w("  PIN %s" % pname)
+                w("    DIRECTION %s ;" % ("INPUT" if side == "in" else "OUTPUT"))
+                w("    USE SIGNAL ;")
+                w("    PORT")
+                w("      LAYER M3 ;")
+                w("      RECT %s %s %s %s ;" % (
+                    fmt(x - MACRO_PIN / 2), fmt(y - MACRO_PIN / 2),
+                    fmt(x + MACRO_PIN / 2), fmt(y + MACRO_PIN / 2)))
+                w("    END")
+                w("  END %s" % pname)
         w("  PIN VDD")
         w("    DIRECTION INOUT ;")
         w("    USE POWER ;")
         w("    PORT")
         w("      LAYER M4 ;")
-        w("      RECT %s %s %s %s ;" % (fmt(1.0), fmt(sy - 0.4), fmt(sx - 1.0), fmt(sy - 0.2)))
+        w("      RECT %s %s %s %s ;" % (fmt(1.0), fmt(sy - 0.5), fmt(sx - 1.0), fmt(sy - 0.25)))
         w("    END")
         w("  END VDD")
         w("  PIN VSS")
@@ -477,7 +528,7 @@ def gen_macro_lef():
         w("    USE GROUND ;")
         w("    PORT")
         w("      LAYER M4 ;")
-        w("      RECT %s %s %s %s ;" % (fmt(1.0), fmt(0.2), fmt(sx - 1.0), fmt(0.4)))
+        w("      RECT %s %s %s %s ;" % (fmt(1.0), fmt(0.25), fmt(sx - 1.0), fmt(0.5)))
         w("    END")
         w("  END VSS")
         w("  OBS")
@@ -507,44 +558,32 @@ MACRO_LIB_HEADER = f"""library (asap5_sram_tt) {{
     voltage : {VDD};
   }}
   default_operating_conditions : tt;
-  type (bus32) {{
+"""
+
+BUS_DECL = """  type (bus{N}) {{
     base_type : array;
     data_type : bit;
-    bit_width : 32;
-    bit_from : 31;
+    bit_width : {N};
+    bit_from : {TOP};
     bit_to : 0;
     downto : true;
   }}
-  type (bus10) {{
-    base_type : array;
-    data_type : bit;
-    bit_width : 10;
-    bit_from : 9;
-    bit_to : 0;
-    downto : true;
-  }}
-  type (bus9) {{
-    base_type : array;
-    data_type : bit;
-    bit_width : 9;
-    bit_from : 8;
-    bit_to : 0;
-    downto : true;
-  }}
-  lu_table_template (delay_template_2x2) {{
+"""
+
+LIB_TEMPLATES = """
+  lu_table_template (delay_template_2x2) {
     variable_1 : input_net_transition;
     variable_2 : total_output_net_capacitance;
     index_1 ("0.005, 0.100");
     index_2 ("0.001, 0.050");
-  }}
-  lu_table_template (constraint_template_2x2) {{
+  }
+  lu_table_template (constraint_template_2x2) {
     variable_1 : related_pin_transition;
     variable_2 : constrained_pin_transition;
     index_1 ("0.005, 0.100");
     index_2 ("0.005, 0.100");
-  }}
+  }
 """
-
 
 IN_CONSTRAINTS = """
       timing () {
@@ -568,57 +607,15 @@ IN_CONSTRAINTS = """
         }
       }"""
 
-
-def gen_macro_lib():
-    out = [MACRO_LIB_HEADER]
-    def bus_decl(names, bw):
-        res = []
-        for p in names:
-            if p == "clk":
-                res.append("""    pin (clk) {
-      direction : input;
-      clock : true;
-      capacitance : 0.0030;
-      max_transition : 0.20;
-    }""")
-            elif p in ("en", "we"):
-                res.append(f"""    pin ({p}) {{
-      direction : input;
-      capacitance : 0.0010;
-      max_transition : 0.20;""" + IN_CONSTRAINTS + "    }")
-        return res
-    for name, depth, width, sx, sy in SRAMS:
-        aw, ins, outs, pins = sram_pins(name, depth, width, sx, sy)
-        area = sx * sy
-        bus = "bus10" if aw == 10 else "bus9"
-        out.append(f"  cell ({name}) {{")
-        out.append(f"    area : {area:.3f};")
-        out.append("    dont_use : true;")
-        out.append("    dont_touch : true;")
-        out.extend(bus_decl(ins, aw))
-        out.append(f"""    bus (addr) {{
-      bus_type : {bus};
-      direction : input;
-      capacitance : 0.0008;
-      max_transition : 0.20;""" + IN_CONSTRAINTS + "    }")
-        out.append(f"""    bus (wdata) {{
-      bus_type : bus32;
-      direction : input;
-      capacitance : 0.0008;
-      max_transition : 0.20;""" + IN_CONSTRAINTS + "    }")
-        out.append(f"""    bus (rdata) {{
-      bus_type : bus32;
-      direction : output;
-      max_capacitance : 0.050;
-      max_transition : 0.20;
+OUT_TIMING = """
       timing () {{
-        related_pin : "clk";
-        timing_type : rising_edge;
+        related_pin : "{rel}";
+        timing_type : {ttype};
         cell_rise (delay_template_2x2) {{
-          values ("0.1800, 0.2400", "0.1950, 0.2600");
+          values ("{r0}, {r1}", "{r2}, {r3}");
         }}
         cell_fall (delay_template_2x2) {{
-          values ("0.1700, 0.2300", "0.1850, 0.2500");
+          values ("{f0}, {f1}", "{f2}, {f3}");
         }}
         rise_transition (delay_template_2x2) {{
           values ("0.0500, 0.0800", "0.0580, 0.0920");
@@ -626,11 +623,64 @@ def gen_macro_lib():
         fall_transition (delay_template_2x2) {{
           values ("0.0480, 0.0780", "0.0560, 0.0900");
         }}
-      }}
-    }}""")
+      }}"""
+
+
+def gen_macro_lib():
+    out = [MACRO_LIB_HEADER]
+    widths = sorted({b for m in SRAMS for _, b in m["ins"] + m["outs"] if b > 1})
+    for bw in widths:
+        out.append(BUS_DECL.format(N=bw, TOP=bw - 1))
+    out.append(LIB_TEMPLATES)
+    for m in SRAMS:
+        name = m["name"]
+        sx, sy = m["size"]
+        async_read = (m["read"] == "comb")
+        out.append(f"  cell ({name}) {{")
+        out.append(f"    area : {sx * sy:.3f};")
+        out.append("    dont_use : true;")
+        out.append("    dont_touch : true;")
+        for nm, bits in m["ins"]:
+            if bits == 1:
+                if nm == "clk":
+                    out.append("""    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 0.0030;
+      max_transition : 0.20;
+    }""")
+                else:
+                    setup = IN_CONSTRAINTS if not async_read or nm == "wen" else ""
+                    out.append(f"""    pin ({nm}) {{
+      direction : input;
+      capacitance : 0.0010;
+      max_transition : 0.20;""" + setup + "\n    }")
+            else:
+                setup = IN_CONSTRAINTS if (not async_read or nm in ("waddr", "wdata")) else ""
+                out.append(f"""    bus ({nm}) {{
+      bus_type : bus{bits};
+      direction : input;
+      capacitance : 0.0008;
+      max_transition : 0.20;""" + setup + "\n    }")
+        for nm, bits in m["outs"]:
+            if async_read:
+                suffix = nm.replace("rdata", "")
+                rel = "raddr" + suffix
+                tb = OUT_TIMING.format(rel=rel, ttype="combinational",
+                                       r0="0.0900", r1="0.1400", r2="0.1000", r3="0.1600",
+                                       f0="0.0850", f1="0.1350", f2="0.0950", f3="0.1500")
+            else:
+                tb = OUT_TIMING.format(rel="clk", ttype="rising_edge",
+                                       r0="0.1800", r1="0.2400", r2="0.1950", r3="0.2600",
+                                       f0="0.1700", f1="0.2300", f2="0.1850", f3="0.2500")
+            out.append(f"""    bus ({nm}) {{
+      bus_type : bus{bits};
+      direction : output;
+      max_capacitance : 0.050;
+      max_transition : 0.20;""" + tb + "\n    }")
         out.append("  }")
     out.append("}")
-    (PLAT / "macros" / "lib" / "asap5_sram_tt.lib").write_text(chr(10).join(out) + chr(10))
+    (PLAT / "macros" / "lib" / "asap5_sram_tt.lib").write_text("\n".join(out) + "\n")
 
 
 def main():

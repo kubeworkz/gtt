@@ -6,7 +6,7 @@ set_voltage_domain -name {CORE} -power {VDD} -ground {VSS}
 # standard cell grid
 ####################################
 define_pdn_grid -name {grid} -voltage_domains {CORE} -pins {M5}
-add_pdn_stripe -grid {grid} -layer {M1} -width {0.052} -pitch {1.768} -offset {0} -followpins
+add_pdn_stripe -grid {grid} -layer {M1} -width {0.064} -pitch {1.792} -offset {0} -followpins
 add_pdn_stripe -grid {grid} -layer {M4} -width {0.052} -pitch {8.0} -offset {1.0}
 add_pdn_stripe -grid {grid} -layer {M5} -width {0.078} -pitch {8.0} -offset {1.0}
 add_pdn_connect -grid {grid} -layers {M1 M4}

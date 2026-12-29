@@ -1,0 +1,673 @@
+/* 7 nm PLACEHOLDER DATA -- SRAM macro Liberty for the ASAP7-derived prototype.
+   NOT ASAP5 data. NOT valid for ASAP5 sign-off, tape-out or fabrication.
+   Synthetic timing and area models for the tile macro names and ports. */
+library (asap7_sram_macros_placeholder_tt) {
+  comment : "7 nm PLACEHOLDER SRAM macro library (ASAP7-derived prototype; NOT ASAP5; NOT for sign-off)";
+  delay_model : table_lookup;
+  time_unit : "1ps";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1pW";
+  pulling_resistance_unit : "1kohm";
+  capacitive_load_unit (1, ff);
+  nom_process : 1;
+  nom_temperature : 25;
+  nom_voltage : 0.7;
+  operating_conditions (tt) {
+    process : 1;
+    temperature : 25;
+    voltage : 0.7;
+  }
+  default_operating_conditions : tt;
+
+  type (bus6) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 6;
+    bit_from : 5;
+    bit_to : 0;
+    downto : true;
+  }
+
+  type (bus9) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 9;
+    bit_from : 8;
+    bit_to : 0;
+    downto : true;
+  }
+
+  type (bus10) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 10;
+    bit_from : 9;
+    bit_to : 0;
+    downto : true;
+  }
+
+  type (bus16) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 16;
+    bit_from : 15;
+    bit_to : 0;
+    downto : true;
+  }
+
+  type (bus32) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 32;
+    bit_from : 31;
+    bit_to : 0;
+    downto : true;
+  }
+
+  lu_table_template (delay_template_2x2) {
+    variable_1 : input_net_transition;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("5, 100");
+    index_2 ("1, 50");
+  }
+  lu_table_template (constraint_template_2x2) {
+    variable_1 : related_pin_transition;
+    variable_2 : constrained_pin_transition;
+    index_1 ("5, 100");
+    index_2 ("5, 100");
+  }
+
+  cell (sram_1024x32) {
+    area : 484.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 3.0;
+      max_transition : 200.0;
+    }
+    pin (en) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    pin (we) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (addr) {
+      bus_type : bus10;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (wdata) {
+      bus_type : bus32;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (rdata) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : rising_edge;
+        cell_rise (delay_template_2x2) {
+          values ("180, 240", "195, 260");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("170, 230", "185, 250");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+  }
+  cell (sram_512x32) {
+    area : 352.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 3.0;
+      max_transition : 200.0;
+    }
+    pin (en) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    pin (we) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (addr) {
+      bus_type : bus9;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (wdata) {
+      bus_type : bus32;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (rdata) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : rising_edge;
+        cell_rise (delay_template_2x2) {
+          values ("180, 240", "195, 260");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("170, 230", "185, 250");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+  }
+  cell (sram_64x16_1w1r) {
+    area : 144.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 3.0;
+      max_transition : 200.0;
+    }
+    pin (wen) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (waddr) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (wdata) {
+      bus_type : bus16;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (raddr) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (rdata) {
+      bus_type : bus16;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+  }
+  cell (sram_64x32_1w5r) {
+    area : 552.000;
+    dont_use : true;
+    dont_touch : true;
+    pin (clk) {
+      direction : input;
+      clock : true;
+      capacitance : 3.0;
+      max_transition : 200.0;
+    }
+    pin (wen) {
+      direction : input;
+      capacitance : 1.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (waddr) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (wdata) {
+      bus_type : bus32;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;      timing () {
+        related_pin : "clk";
+        timing_type : setup_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("60, 70", "65, 75");
+        }
+      }
+      timing () {
+        related_pin : "clk";
+        timing_type : hold_rising;
+        rise_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+        fall_constraint (constraint_template_2x2) {
+          values ("15, 17", "16, 18");
+        }
+      }
+    }
+    bus (raddr0) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (raddr1) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (raddr2) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (raddr3) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (raddr4) {
+      bus_type : bus6;
+      direction : input;
+      capacitance : 0.8;
+      max_transition : 200.0;
+    }
+    bus (rdata0) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr0";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+    bus (rdata1) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr1";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+    bus (rdata2) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr2";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+    bus (rdata3) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr3";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+    bus (rdata4) {
+      bus_type : bus32;
+      direction : output;
+      max_capacitance : 50.0;
+      max_transition : 200.0;      timing () {
+        related_pin : "raddr4";
+        timing_type : combinational;
+        cell_rise (delay_template_2x2) {
+          values ("90, 140", "100, 160");
+        }
+        cell_fall (delay_template_2x2) {
+          values ("85, 135", "95, 150");
+        }
+        rise_transition (delay_template_2x2) {
+          values ("50, 80", "58, 92");
+        }
+        fall_transition (delay_template_2x2) {
+          values ("48, 78", "56, 90");
+        }
+      }
+    }
+  }
+}

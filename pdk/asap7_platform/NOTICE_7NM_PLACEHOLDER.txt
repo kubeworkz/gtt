@@ -1,0 +1,14 @@
+7 nm PLACEHOLDER DATA -- ASAP7-DERIVED PROTOTYPE PLATFORM
+
+This folder contains unmodified RVT standard-cell LEF, Liberty and GDS views
+copied from the ASAP7 platform in openroad/orfs:latest, plus synthetic 7 nm
+placeholder SRAM macro LEF, Liberty and GDS views for the tile macro names.
+The SRAM macro views are local placeholders and are not from ASAP7 or ASAP5.
+
+WARNING:
+- This is 7 nm ASAP7-derived data, not ASAP5 data.
+- It is NOT valid for ASAP5 DRC/LVS, timing sign-off, tape-out or fabrication.
+- Do not present these files as foundry ASAP5 files.
+- pdk/asap5_platform is separate and untouched.
+
+Upstream attribution and license terms apply. See README.md.
