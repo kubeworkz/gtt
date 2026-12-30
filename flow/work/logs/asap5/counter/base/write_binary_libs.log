@@ -1,9 +1,0 @@
-OpenROAD 26Q4-2853-g93e80ffb10 
-Features included (+) or not (-): -GPU +GUI
-This program is licensed under the BSD-3 license. See the LICENSE file for details.
-Components of this program may be licensed under more restrictive licenses which must be honored.
-[INFO ORD-0030] Using 6 thread(s).
-write_liberty_binary /work/flow/platforms/asap5/../../../pdk/asap5_platform/lib/asap5_cells_tt.lib /work/flow/work/objects/binary_libs/asap5/asap5_cells_tt@22539-1798398905-4cfc9aec.blib.tmp.3008b177df78.91
-write_liberty_binary /work/flow/platforms/asap5/../../../pdk/asap5_platform/macros/lib/asap5_sram_tt.lib /work/flow/work/objects/binary_libs/asap5/asap5_sram_tt@9404-1798398905-b31f0e7d.blib.tmp.3008b177df78.91
-Binary liberty files: 2 written, 0 already cached
-Elapsed time: 0:00.80[h:]min:sec. CPU time: user 0.36 sys 0.21 (71%). Peak memory: 82184KB.

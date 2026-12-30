@@ -1,0 +1,11 @@
+# Simulation build outputs
+build/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Flow run directories
+flow/out/
+flow/out_*/
+flow/work/

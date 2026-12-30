@@ -1,9 +1,0 @@
-set ::env(SCRIPTS_DIR) /OpenROAD-flow-scripts/flow/scripts
-set ::env(OBJECTS_DIR) /work/flow/work/objects/asap5/counter/base
-set ::env(RESULTS_DIR) /work/flow/work/results/asap5/counter/base
-set ::env(REPORTS_DIR) /work/flow/work/reports/asap5/counter/base
-set ::env(LOG_DIR) /work/flow/work/logs/asap5/counter/base
-set ::env(PLATFORM_DIR) /work/flow/platforms/asap5
-set ::env(PLATFORM) asap5
-set ::env(DESIGN_NAME) counter
-catch {help set_debug_level}
