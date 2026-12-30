@@ -2,8 +2,11 @@
 """Generate the five role firmwares (RV32I) for the Tensix-style tile.
 
 Roles:
-  BRISC  (core 0): waits for packers, sends 4 result words over NoC0 (dst 1,1)
-  NCRISC (core 1): receives 4 flits from NoC0 and stores them into L1
+  BRISC  (core 0, NoC0): waits for packers, sends 4 result words over NoC0
+                          (dst 1,1), receives 4 NoC0 flits into L1 words
+                          3840..3843, checks MUL/DIV and 8 KiB D-scratch
+  NCRISC (core 1, NoC1): receives 4 NoC1 flits into L1 words 3844..3847
+                          and sends the same 4 words back out on NoC1
   TRISC0 (core 2): configures + starts both unpackers, waits for done
   TRISC1 (core 3): starts FPU matmul, then SFPU op, waits for done
   TRISC2 (core 4): starts 4 packers, waits for done
@@ -11,7 +14,11 @@ Roles:
 CPU memory map used by firmware:
   L1 byte addresses 0x0000..0x3FFF (word address = byte/4)
   L1 layout: A at word 0, B at word TILE*TILE/2, C at word TILE*TILE,
-             RX landing zone at word 3840 (0xF00)
+             NoC0 RX landing zone at words 3840..3843,
+             NoC1 RX landing zone at words 3844..3847,
+             MUL/DIV and D-scratch results at words 3848..3849,
+             128-bit SFPU vector path results at words 3850..3853
+  D-scratch byte addresses 0x0000_4000..0x0000_5FFF (8 KiB, per core)
   MMIO at 0xFF000000 (see rtl/tile_ctrl.v)
 """
 import argparse
@@ -31,6 +38,8 @@ def reg_off(base, off):
 def fw_brisc(TILE):
     nelems = TILE * TILE
     c_base = nelems            # word address of output tile C
+    rx_word = 3840             # L1 word address of NoC0 RX landing zone
+    test_word0 = 3848          # MUL/DIV result word
     a = Asm()
     a.li(10, MMIO)
     a.label("wait_pack")
@@ -55,17 +64,7 @@ def fw_brisc(TILE):
     a.j("send")
     a.label("send_tail")
     a.sw(13, 0xC4, 10)
-    a.li(15, 8)
-    a.sw(15, 0xD8, 10)
-    a.label("end")
-    a.j("end")
-    return a
-
-
-def fw_ncrisc(TILE):
-    rx_word = 3840
-    a = Asm()
-    a.li(10, MMIO)
+    # receive 4 flits from NoC0 into L1 words 3840..3843
     a.li(16, rx_word * 4)
     a.li(17, 4)
     a.label("rx")
@@ -78,6 +77,90 @@ def fw_ncrisc(TILE):
     a.addi(16, 16, 4)
     a.addi(17, 17, -1)
     a.bne(17, 0, "rx")
+    # MUL/DIV check: 7*6/5 = 8, write to D-scratch and read back
+    a.li(18, 7)
+    a.li(19, 6)
+    a.mul(20, 18, 19)
+    a.li(21, 5)
+    a.div(22, 20, 21)
+    a.li(23, 0x0000_4000)      # D-scratch byte base
+    a.sw(22, 0, 23)
+    a.lw(24, 0, 23)
+    a.li(25, test_word0 * 4)
+    a.sw(24, 0, 25)
+    # D-scratch upper bank: word 2047 at byte 0x5FFC
+    a.li(23, 0x0000_5FFC)
+    a.li(26, 0x5A5A_5A5A)
+    a.sw(26, 0, 23)
+    a.lw(27, 0, 23)
+    a.sw(27, 4, 25)
+    # 128-bit SFPU vector path check: NEG on 4 fp32 lanes
+    a.li(18, 0x3F80_0000)      # 1.0
+    a.li(19, 0xC000_0000)      # -2.0
+    a.li(20, 0x3F00_0000)      # 0.5
+    a.li(21, 0xC080_0000)      # -4.0
+    a.sw(18, 0x90, 10)
+    a.sw(19, 0x94, 10)
+    a.sw(20, 0x98, 10)
+    a.sw(21, 0x9C, 10)
+    a.li(22, 5)                # NEG op
+    a.sw(22, 0xA0, 10)
+    a.li(22, 1)
+    a.sw(22, 0xA4, 10)         # VEC128_START
+    a.label("vec_wait")
+    a.lw(23, 0xAC, 10)
+    a.andi(23, 23, 1)
+    a.beq(23, 0, "vec_wait")
+    a.lw(24, 0x90, 10)
+    a.lw(25, 0x94, 10)
+    a.lw(26, 0x98, 10)
+    a.lw(27, 0x9C, 10)
+    a.li(16, 3850 * 4)
+    a.sw(24, 0, 16)
+    a.sw(25, 4, 16)
+    a.sw(26, 8, 16)
+    a.sw(27, 12, 16)
+    a.li(15, 8)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_ncrisc(TILE):
+    rx1_word = 3844            # L1 word address of NoC1 RX landing zone
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, rx1_word * 4)
+    a.li(17, 4)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xE0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xE4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    # send the same 4 words back out on NoC1 to (1,1)
+    a.li(11, 5)
+    a.sw(11, 0xEC, 10)
+    a.li(16, rx1_word * 4)
+    a.li(17, 4)
+    a.label("send")
+    a.label("tx_wait")
+    a.lw(12, 0xE8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "tx_wait")
+    a.lw(13, 0, 16)
+    a.addi(17, 17, -1)
+    a.beq(17, 0, "send_tail")
+    a.sw(13, 0xF0, 10)
+    a.addi(16, 16, 4)
+    a.j("send")
+    a.label("send_tail")
+    a.sw(13, 0xF4, 10)
     a.li(15, 16)
     a.sw(15, 0xD8, 10)
     a.label("end")
@@ -175,11 +258,291 @@ def fw_trisc2(TILE):
     return a
 
 
+def fw_chip_src():
+    """Chip test source tile BRISC (NoC0).
+
+    Sends 4 words from L1 words 0..3 to the sink tile at chip (1,1),
+    receives the 4-word echo into L1 words 3840..3843, then sends one
+    flit each to DRAM (0,1), ETH (1,0) and host 0 (3,1).
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    # send 4 flits to sink tile dst (x=1, y=1) -> 5
+    a.li(11, 5)
+    a.sw(11, 0xBC, 10)
+    a.li(16, 0)
+    a.li(17, 4)
+    a.label("send")
+    a.label("tx_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "tx_wait")
+    a.lw(13, 0, 16)
+    a.addi(17, 17, -1)
+    a.beq(17, 0, "send_tail")
+    a.sw(13, 0xC0, 10)
+    a.addi(16, 16, 4)
+    a.j("send")
+    a.label("send_tail")
+    a.sw(13, 0xC4, 10)
+    # receive 4 echo flits into L1 words 3840..3843
+    a.li(16, 3840 * 4)
+    a.li(17, 4)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    # request/response checks: reply_dst = 6 = {y=1, x=2} (this tile)
+    a.li(16, 3854 * 4)
+    # DRAM (x=0, y=1) -> 4, request payload {6, 28'h0DEAD01}
+    a.li(11, 4)
+    a.sw(11, 0xBC, 10)
+    a.label("dram_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "dram_wait")
+    a.li(13, 0x60DE_AD01)
+    a.sw(13, 0xC4, 10)
+    a.label("dram_rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "dram_rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    # ETH (x=1, y=0) -> 1, request payload {6, 28'h0E7E702}
+    a.li(11, 1)
+    a.sw(11, 0xBC, 10)
+    a.label("eth_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "eth_wait")
+    a.li(13, 0x60E7_E702)
+    a.sw(13, 0xC4, 10)
+    a.label("eth_rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "eth_rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    # host 0 (x=3, y=1) -> 7, request payload {6, 28'h0405703}
+    a.li(11, 7)
+    a.sw(11, 0xBC, 10)
+    a.label("host_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "host_wait")
+    a.li(13, 0x6040_5703)
+    a.sw(13, 0xC4, 10)
+    a.label("host_rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "host_rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    # host 1 (x=3, y=2) -> 11, request payload {6, 28'h0405704}
+    a.li(11, 11)
+    a.sw(11, 0xBC, 10)
+    a.label("host1_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "host1_wait")
+    a.li(13, 0x6040_5704)
+    a.sw(13, 0xC4, 10)
+    a.label("host1_rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "host1_rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.li(15, 8)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_chip_sink():
+    """Chip test sink tile BRISC (NoC0).
+
+    Receives 4 flits into L1 words 3840..3843 and sends them back to the
+    source tile at chip (2,1).
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, 3840 * 4)
+    a.li(17, 4)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    a.li(11, 6)
+    a.sw(11, 0xBC, 10)
+    a.li(16, 3840 * 4)
+    a.li(17, 4)
+    a.label("send")
+    a.label("tx_wait")
+    a.lw(12, 0xB8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "tx_wait")
+    a.lw(13, 0, 16)
+    a.addi(17, 17, -1)
+    a.beq(17, 0, "send_tail")
+    a.sw(13, 0xC0, 10)
+    a.addi(16, 16, 4)
+    a.j("send")
+    a.label("send_tail")
+    a.sw(13, 0xC4, 10)
+    a.li(15, 8)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_chip_src_n1():
+    """Chip test source tile NCRISC (NoC1).
+
+    Sends 4 words from L1 words 4..7 to the sink tile at chip (1,1),
+    then receives the 4-word echo into L1 words 3844..3847.
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(11, 5)                # dst (x=1, y=1) -> 5
+    a.sw(11, 0xEC, 10)
+    a.li(16, 4 * 4)
+    a.li(17, 4)
+    a.label("send")
+    a.label("tx_wait")
+    a.lw(12, 0xE8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "tx_wait")
+    a.lw(13, 0, 16)
+    a.addi(17, 17, -1)
+    a.beq(17, 0, "send_tail")
+    a.sw(13, 0xF0, 10)
+    a.addi(16, 16, 4)
+    a.j("send")
+    a.label("send_tail")
+    a.sw(13, 0xF4, 10)
+    a.li(16, 3844 * 4)
+    a.li(17, 4)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xE0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xE4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    a.li(15, 16)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_chip_sink_n1():
+    """Chip test sink tile NCRISC (NoC1).
+
+    Receives 4 flits into L1 words 3844..3847 and sends them back to the
+    source tile at chip (2,1).
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, 3844 * 4)
+    a.li(17, 4)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xE0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xE4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    a.li(11, 6)                # dst (x=2, y=1) -> 6
+    a.sw(11, 0xEC, 10)
+    a.li(16, 3844 * 4)
+    a.li(17, 4)
+    a.label("send")
+    a.label("tx_wait")
+    a.lw(12, 0xE8, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "tx_wait")
+    a.lw(13, 0, 16)
+    a.addi(17, 17, -1)
+    a.beq(17, 0, "send_tail")
+    a.sw(13, 0xF0, 10)
+    a.addi(16, 16, 4)
+    a.j("send")
+    a.label("send_tail")
+    a.sw(13, 0xF4, 10)
+    a.li(15, 16)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_chip_host_rx():
+    """Chip test receiver tile BRISC (NoC0).
+
+    Receives 2 flits from a host into L1 words 3840..3841 and sets
+    STAGE bit 0.
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, 3840 * 4)
+    a.li(17, 2)
+    a.label("rx")
+    a.label("rx_wait")
+    a.lw(12, 0xB0, 10)
+    a.andi(12, 12, 1)
+    a.beq(12, 0, "rx_wait")
+    a.lw(13, 0xB4, 10)
+    a.sw(13, 0, 16)
+    a.addi(16, 16, 4)
+    a.addi(17, 17, -1)
+    a.bne(17, 0, "rx")
+    a.li(15, 1)
+    a.sw(15, 0xD8, 10)
+    a.label("end")
+    a.j("end")
+    return a
+
+
+def fw_chip_idle():
+    a = Asm()
+    a.label("end")
+    a.j("end")
+    return a
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tile", type=int, default=8)
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware"))
     ap.add_argument("--suffix", default="")
+    ap.add_argument("--chip", action="store_true", help="also generate chip test firmware (chip_src, chip_sink, chip_idle)")
     args = ap.parse_args()
     out = os.path.normpath(args.out)
     os.makedirs(out, exist_ok=True)
@@ -193,6 +556,18 @@ def main():
     for name, asm in progs.items():
         n = asm.write_hex(os.path.join(out, f"{name}{args.suffix}.hex"))
         print(f"{name}{args.suffix}: {n} instructions")
+    if args.chip:
+        chip_progs = {
+            "chip_src": fw_chip_src(),
+            "chip_sink": fw_chip_sink(),
+            "chip_src_n1": fw_chip_src_n1(),
+            "chip_sink_n1": fw_chip_sink_n1(),
+            "chip_host_rx": fw_chip_host_rx(),
+            "chip_idle": fw_chip_idle(),
+        }
+        for name, asm in chip_progs.items():
+            n = asm.write_hex(os.path.join(out, f"{name}.hex"))
+            print(f"{name}: {n} instructions")
 
 
 if __name__ == "__main__":

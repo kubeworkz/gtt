@@ -12,21 +12,23 @@ The ASAP5 PDK is a research/benchmarking PDK and cannot be fabricated.
 ```
                  +------------------------------------------------------+
  NoC0 N/E/S/W <->| 2 x noc_router (5-port, XY torus, flit FIFOs)         |<-> NoC1 N/E/S/W
-                 |        | local port of NoC0                          |
+                 |   local 0 -> BRISC       local 1 -> NCRISC            |
                  |        v                                             |
                  |  tile_ctrl  (MMIO regs, engine start/done, FIFOs)    |
                  +------------------------------------------------------+
-   5 x PicoRV32 control cores (2 KiB IMEM macro each), roles per firmware:
-     BRISC  : L1 -> NoC0 TX (4-flit packet)          NCRISC : NoC0 RX -> L1
+   5 x PicoRV32 cores (RV32I + MUL/DIV, 2 KiB IMEM, 8 KiB D-scratch each):
+     BRISC  : NoC0 TX and RX (4-flit packet)          NCRISC : NoC1 RX and TX
      TRISC0 : unpacks A -> SrcA, B -> SrcB           TRISC1 : FPU then SFPU
      TRISC2 : starts 4 packers (Dst -> L1)
                  +------------------------------------------------------+
-                 | 2 x unpacker  : L1 -> SrcA / SrcB (BF16, FP16, INT8) |
-                 | FPU           : Dst = SrcA x SrcB (bf16 -> fp32)     |
-                 | SFPU          : element-wise unary op on Dst (fp32)  |
+                 | 2 x unpacker  : L1 -> SrcA / SrcB (BF16, FP16, INT8, fp32) |
+                 | FPU           : Dst = SrcA x SrcB (bf16 or fp32 -> fp32) |
+                 | SFPU          : unary op on Dst (fp32) + 128-bit vector path |
                  | 4 x packer    : Dst -> L1 (bf16 pairs)               |
                  | L1            : 4 banks x sram_1024x32 = 16 KiB      |
-                 | SrcA / SrcB   : TILE*TILE bf16 each (flops)          |
+                 | D-scratch     : 2 x sram_1024x32 = 8 KiB             |
+                 |                 per core (5 cores)                   |
+                 | SrcA / SrcB   : TILE*TILE 32-bit words each (flops)  |
                  | Dst           : TILE*TILE fp32       (flops)         |
                  +------------------------------------------------------+
 ```
@@ -36,22 +38,76 @@ tile size), `FPU_LANES` (dot-product lanes per cycle, default 4),
 `SFPU_LANES` (SIMD lanes per beat, default 32), `TILE_X`, `TILE_Y`
 (router coordinates), `L1_AW` (12), `BANK_AW` (10).
 
+The matrix engine has native fp32 input support: `FPU_CFG` bit0 selects
+bf16 or fp32 SrcA/SrcB words, and unpacker format 3 loads one fp32 element
+per L1 word. The SFPU has the wide element-wise path on Dst and a separate
+128-bit vector path (4 x fp32 lanes) with its own `VEC128_*` registers.
+
+With `MEM_MACRO=1`, SrcA, SrcB and Dst each use one `sram_64x32_1w5r`
+macro (32-bit words).
+
 The real Blackhole tile has 1536 KiB of L1. Here L1 is scaled down to 16 KiB
 and split into four single-port SRAM macro banks (`sram_1024x32`). Each core
-has its own 2 KiB instruction SRAM macro (`sram_512x32`). Both macro types
-are black boxes for synthesis and have behavioural models for simulation.
+has its own 2 KiB instruction SRAM macro (`sram_512x32`) and an 8 KiB
+D-scratch memory at byte addresses `0x0000_4000..0x0000_5FFF` (two banks of
+`sram_1024x32`). The PicoRV32 cores have the M extension enabled (multiply and
+divide). These macro types are black boxes for synthesis and have behavioural
+models for simulation. BRISC is wired to the NoC0 local port and NCRISC is
+wired to the NoC1 local port through separate MMIO FIFO register banks.
+
+## Chip-level grid (`rtl/chip_top.v`)
+
+`chip_top` is a small scaled model of the Blackhole chip grid. The start
+grid is 4x4 torus cells (`GRID_X=2`, `GRID_Y=2` Tensix tiles):
+
+```
+        x=0       x=1       x=2       x=3
+ y=0    empty     ETH       ETH       empty
+ y=1    DRAM      Tensix    Tensix    host 0
+ y=2    DRAM      Tensix    Tensix    host 1
+ y=3    empty     empty     empty     empty
+```
+
+- Tensix tiles sit in the middle and connect through both NoC0 and NoC1.
+- DRAM cores model a NoC0 endpoint with a small local memory.
+- Ethernet cores model a NoC0 endpoint with a receive counter.
+- Two big RISC-V host models sit on the east edge. Each has a 64-bit
+  memory request port and a cache hierarchy with the slide sizes:
+  L1 I-cache 32 KiB 2-way, L1 D-cache 32 KiB 4-way, L2 128 KiB 8-way,
+  L3 2 MiB 16-way, 64-byte lines. Cache data is abstracted by a coherent
+  backing memory; tags, valid bits, hits, misses and invalidations are
+  modelled. The hosts also have a NoC0 endpoint that can transmit and
+  receive packets. They are models, not full RV64 cores. The full
+  Blackhole chip has 16 big RISC-V hosts; this grid starts with two.
+- Empty cells are pass-through router nodes. Peripheral cells attach to
+  the NoC0 local port; NoC1 passes through them.
+- Peripheral NoC0 endpoints can send responses. A request payload is
+  `{reply_dst[3:0], body[27:0]}`, where `reply_dst = {dst_y[1:0],
+  dst_x[1:0]}`. The endpoint sends one response flit
+  `{tag[3:0], body[27:0]}` to `reply_dst` with tag `4'hD` (DRAM), `4'hE`
+  (Ethernet) or `4'hF` (host). The hosts also accept transmit packets on
+  their `host_noc_tx_*` ports.
+- `tb_chip.v` runs chip firmware that sends a 4-word NoC0 packet and a
+  4-word NoC1 packet between two Tensix tiles, echoes both back, sends
+  request flits to a DRAM core, an Ethernet core and both hosts, and checks
+  the 4 responses. It also sends 2-flit packets from host 0 to tile (1,2)
+  and from host 1 to tile (2,2), and checks both host cache hierarchies.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | `rtl/tensix_tile.v` | tile top level |
-| `rtl/riscv_core.v` | PicoRV32 wrapper (IMEM, L1 data port, MMIO port) |
+| `rtl/chip_top.v` | chip-level grid top (Tensix, DRAM, ETH, 2 hosts) |
+| `rtl/chip_node.v` | NoC node wrapper for DRAM/ETH/host/idle cells |
+| `rtl/dram_core.v`, `rtl/eth_core.v` | DRAM and Ethernet endpoint models |
+| `rtl/big_riscv_host.v`, `rtl/cache_level.v` | big RISC-V host and cache hierarchy models |
+| `rtl/riscv_core.v` | PicoRV32 wrapper (MUL/DIV, 2 KiB IMEM, 8 KiB D-scratch, L1 data port, MMIO port) |
 | `rtl/l1_arbiter.v` | 11-master, 4-bank round-robin L1 arbiter |
 | `rtl/unpacker.v`, `rtl/packer.v` | L1 <-> Src/Dst DMA engines |
-| `rtl/fpu_matmul.v` | bf16 x bf16 dot-product engine into fp32 Dst |
-| `rtl/sfpu.v` | 32-lane (parameterised) element-wise vector unit |
-| `rtl/tile_ctrl.v` | control register map, done flags, NoC0 FIFOs |
+| `rtl/fpu_matmul.v` | bf16 or fp32 dot-product engine into fp32 Dst |
+| `rtl/sfpu.v` | wide element-wise vector unit on Dst plus 128-bit vector path |
+| `rtl/tile_ctrl.v` | control register map, done flags, NoC0 and NoC1 FIFOs |
 | `rtl/noc_router.v` | 5-port torus XY packet router |
 | `rtl/include/bf16_fp32.vh` | bf16/fp32/fixed-point functions |
 | `rtl/macros/` | behavioural SRAM macro models |
@@ -73,6 +129,9 @@ Requires Icarus Verilog 11 and Python 3 with numpy.
 bash tools/run_tests.sh
 ```
 
+The test script also generates the chip firmware (`firmware/chip_src.hex`,
+`firmware/chip_sink.hex`, `firmware/chip_idle.hex`).
+
 or run one test manually, for example the full-size tile test:
 
 ```bash
@@ -86,10 +145,12 @@ Testbenches:
 | Testbench | What it checks |
 | --- | --- |
 | `tb_noc_router.v` | 2x2 torus, single/multi-flit packets, XY order, torus wrap, two sources, random backpressure |
-| `tb_fpu.v` | TILE=4, 2 lanes matmul against numpy fp32 |
-| `tb_sfpu.v` | TILE=8, 8 lanes: RELU, EXP, SQRT, SIN, GELU, NEG, ABS against numpy with tolerances |
-| `tb_tile.v` | TILE=8 full tile: 5 firmware cores, L1 preload, unpack, matmul, GELU, pack, NoC TX and RX |
+| `tb_fpu.v` | TILE=4, 2 lanes matmul against numpy fp32 (bf16 and native fp32 paths) |
+| `tb_fpu_fp32.v` | unpacker format 3 (native fp32) into the fp32 matrix engine |
+| `tb_sfpu.v` | TILE=8, 8 lanes: RELU, EXP, SQRT, SIN, GELU, NEG, ABS against numpy with tolerances, plus 128-bit vector path NEG |
+| `tb_tile.v` | TILE=8 full tile: 5 firmware cores, L1 preload, unpack, matmul, GELU, pack, NoC0 and NoC1 loop-back, MUL/DIV, D-scratch and 128-bit vector path check |
 | `tb_tile32.v` | TILE=32 full-size tile with 32 SFPU lanes: same flow (1024 outputs checked) |
+| `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 
@@ -115,10 +176,9 @@ flow/run.sh pnr       # synthesise + OpenROAD PnR
 - Router is flit-routed with per-flit XY destination (head/tail bits are
   carried and FIFOs keep packet order); there is no head-flit path
   reservation across routers. Torus wrap rule works for the 2x2 mesh.
-- Only NoC0's local port is wired to the tile control FIFOs (NoC1 routes
-  neighbour traffic only).
-- Core data accesses to L1/MMIO are word-only. Denormal floating-point
-  inputs/results are flushed to zero. SFPU non-linear ops are approximations
+- Core data accesses to L1, D-scratch and MMIO are word-only. Denormal floating-point
+  inputs/results are flushed to zero. fp32 matrix inputs are rounded to nearest even
+  per product; the 128-bit vector path supports the same unary opcodes as the SFPU. SFPU non-linear ops are approximations
   (see tolerances in `rtl/include/bf16_fp32.vh`).
 - `TILE` must be a multiple of 4 and of `SFPU_LANES`; `FPU_LANES` must
   divide `TILE`.

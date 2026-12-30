@@ -4,8 +4,8 @@
 
 | Core | Index | Firmware | Role |
 | --- | --- | --- | --- |
-| BRISC | 0 | `firmware/brisc*.hex` | waits for packers (STAGE bit 2), sends 4 result words from L1 as one NoC0 packet to tile (1,1) |
-| NCRISC | 1 | `firmware/ncrisc*.hex` | polls NoC0 RX FIFO, stores 4 flits into L1 words 3840..3843 |
+| BRISC | 0 | `firmware/brisc*.hex` | uses NoC0: waits for packers (STAGE bit 2), sends 4 result words from L1 as one packet to tile (1,1), stores 4 NoC0 RX flits into L1 words 3840..3843, checks MUL/DIV and D-scratch, sets STAGE bit 3 |
+| NCRISC | 1 | `firmware/ncrisc*.hex` | uses NoC1: stores 4 NoC1 RX flits into L1 words 3844..3847, sends the same 4 words back out on NoC1, sets STAGE bit 4 |
 | TRISC0 | 2 | `firmware/trisc0*.hex` | starts unpacker 0 (SrcA) and unpacker 1 (SrcB), waits for both, sets STAGE bit 0 |
 | TRISC1 | 3 | `firmware/trisc1*.hex` | waits for STAGE bit 0, starts FPU matmul, waits done, runs SFPU GELU, sets STAGE bit 1 |
 | TRISC2 | 4 | `firmware/trisc2*.hex` | waits for STAGE bit 1, starts 4 packers, waits done, sets STAGE bit 2 |
@@ -25,6 +25,8 @@ instructions.
   (12-bit word address, 4096 words = 16 KiB). Instruction fetches always go
   to the core's local 2 KiB IMEM macro. Data loads/stores go to the L1
   arbiter (word only).
+- `0x0000_4000 .. 0x0000_5FFF`: per-core D-scratch, 8 KiB (2048 words); word
+  index = byte offset / 4. Two banks of `sram_1024x32` (bank = word bit 10).
 - `0xFF00_00xx`: tile control registers (MMIO, single cycle).
 
 L1 word map used by the shipped firmware (TILE=8 / TILE=32):
@@ -34,7 +36,10 @@ L1 word map used by the shipped firmware (TILE=8 / TILE=32):
 | A (bf16 pairs) | 0 | TILE*TILE/2 (32 / 512) |
 | B (bf16 pairs) | TILE*TILE/2 | TILE*TILE/2 |
 | C (bf16 pairs output) | TILE*TILE | TILE*TILE/2 |
-| NoC RX landing zone | 3840 | 4 |
+| NoC0 RX landing zone | 3840 | 4 |
+| NoC1 RX landing zone | 3844 | 4 |
+| Self-check results (MUL/DIV, D-scratch readback) | 3848 | 2 |
+| 128-bit SFPU vector path results (4 lanes) | 3850 | 4 |
 
 L1 bank = word address bits [11:10], row = bits [9:0].
 
@@ -43,48 +48,125 @@ L1 bank = word address bits [11:10], row = bits [9:0].
 | Offset | Name | Access | Notes |
 | --- | --- | --- | --- |
 | 0x00 | SCRATCH | rw | 32-bit scratch |
-| 0x10/0x14/0x18/0x1C | U0_SRC / U0_CFG / U0_START / U0_BUSY | rw/w/r | unpacker 0 -> SrcA; CFG[1:0] format: 0 bf16 pairs, 1 fp16 pairs -> bf16, 2 int8 x4 -> bf16 |
+| 0x10/0x14/0x18/0x1C | U0_SRC / U0_CFG / U0_START / U0_BUSY | rw/w/r | unpacker 0 -> SrcA; CFG[1:0] format: 0 bf16 pairs, 1 fp16 pairs -> bf16, 2 int8 x4 -> bf16, 3 native fp32 |
 | 0x20..0x2C | U1_* | | unpacker 1 -> SrcB |
 | 0x30 + 0x10*p + 0/4/8/C | PKp_DST / PKp_CFG / PKp_START / PKp_BUSY | p=0..3 | packer p owns rows p*TILE/4 .. |
 | 0x70 | FPU_CMD | w | bit0 = start matmul |
 | 0x74 / 0x78 | FPU_BUSY / FPU_DONE | r | |
+| 0x7C | FPU_CFG | rw | bit0 = 1: native fp32 SrcA/SrcB; 0: bf16 in word bits [15:0] |
 | 0x80 | SFPU_OP | rw | opcode [2:0] |
 | 0x84 | SFPU_START | w | |
 | 0x88 / 0x8C | SFPU_BUSY / SFPU_DONE | r | |
+| 0x90..0x9C | VEC128_D0..D3 | rw | 128-bit vector register words 0..3 (lane 0 at 0x90) |
+| 0xA0 | VEC128_OP | rw | opcode [2:0] |
+| 0xA4 | VEC128_START | w | bit0 = start; result replaces VEC128_D0..D3 |
+| 0xA8 / 0xAC | VEC128_BUSY / VEC128_DONE | r | |
 | 0xB0 | NOC0_RX_STATUS | r | bit0 = flit available |
 | 0xB4 | NOC0_RX_DATA | r | read pops one payload |
 | 0xB8 | NOC0_TX_STATUS | r | bit0 = FIFO has space |
 | 0xBC | NOC0_TX_DST | w | [1:0] dst_x, [3:2] dst_y; arms the head bit |
 | 0xC0 | NOC0_TX_DATA | w | pushes payload flit with tail=0 |
 | 0xC4 | NOC0_TX_TAIL | w | pushes payload flit with tail=1, disarms head |
+| 0xE0 | NOC1_RX_STATUS | r | bit0 = flit available |
+| 0xE4 | NOC1_RX_DATA | r | read pops one payload |
+| 0xE8 | NOC1_TX_STATUS | r | bit0 = FIFO has space |
+| 0xEC | NOC1_TX_DST | w | [1:0] dst_x, [3:2] dst_y; arms the head bit |
+| 0xF0 | NOC1_TX_DATA | w | pushes payload flit with tail=0 |
+| 0xF4 | NOC1_TX_TAIL | w | pushes payload flit with tail=1, disarms head |
 | 0xD0 | GLOBAL_BUSY | r | 8 engine busy bits |
 | 0xD4 | GLOBAL_DONE | r | 8 done bits, set on busy falling edge, cleared when that engine is started |
 | 0xD8 | STAGE | rw1s | bits [4:0] |
 
+## Chip-level grid (`rtl/chip_top.v`)
+
+A small chip-level model starts with a 2x2 Tensix tile grid on a 4x4
+torus (`GRID_X=2`, `GRID_Y=2`, 2-bit router coordinates):
+
+| Cell | Position | Model |
+| --- | --- | --- |
+| Tensix tile | x=1..2, y=1..2 | full `tensix_tile`, NoC0 + NoC1 |
+| DRAM core | x=0, y=1..2 | NoC0 endpoint stores flits into a local memory |
+| Ethernet core | x=1..2, y=0 | NoC0 endpoint counts flits and keeps the last payload |
+| big RISC-V host 0/1 | x=3, y=1/2 | 64-bit memory request port + cache hierarchy + NoC0 receive endpoint |
+| empty | corners and other cells | two pass-through routers (NoC0, NoC1) |
+
+Peripheral endpoints attach to the NoC0 local port of their cell; NoC1
+passes through the cell's router pair. The full Blackhole chip has 16 big
+RISC-V hosts in four clusters of four; this start grid has two hosts.
+
+`big_riscv_host` is a model, not a full RV64 core. It handles 64-bit
+memory requests (`ifetch`, read, write) through four cache levels sized
+from the slides:
+
+| Level | Size | Ways | Sets (64 B lines) |
+| --- | --- | --- | --- |
+| L1 I-cache | 32 KiB | 2 | 256 |
+| L1 D-cache | 32 KiB | 4 | 128 |
+| L2 | 128 KiB | 8 | 256 |
+| L3 | 2 MiB | 16 | 2048 |
+
+Reads walk L1 -> L2 -> L3 -> backing memory and fill upper level tags on
+misses. Writes go through to the backing memory and invalidate matching
+lines in L1D, L2 and L3. Cache data is abstracted by the coherent backing
+memory; tags, valid bits, replacement pointers and hit/miss counters are
+modelled. The host NoC endpoint can transmit packets (host TX request port
+on the host and the chip top) and receive flits (count and last payload
+stored). DRAM, Ethernet and host endpoints reply to request flits: request
+payload is `{reply_dst[3:0], body[27:0]}` with `reply_dst = {dst_y[1:0],
+ dst_x[1:0]}`, and the response is one flit `{tag[3:0], body[27:0]}` to
+`reply_dst` with tag `4'hD` (DRAM), `4'hE` (Ethernet) or `4'hF` (host).
+Each endpoint holds one outstanding request response at a time.
+
+Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
+`firmware/chip_src_n1.hex`, `firmware/chip_sink_n1.hex`,
+`firmware/chip_host_rx.hex`, `firmware/chip_idle.hex`, generated by
+`tools/gen_fw.py --chip`) tests tile (2,1) -> tile (1,1) with a 4-word
+NoC0 packet (BRISC, L1 words 3840..3843) and a 4-word NoC1 packet
+(NCRISC, L1 words 3844..3847), each echoed back, plus single flits to
+DRAM (0,1), ETH (1,0) and both hosts (3,1)/(3,2), and checks the 4
+response flits stored at L1 words 3854..3857. `tb/tb_chip.v` also sends a
+2-flit NoC0 packet from host 0 to tile (1,2) and from host 1 to tile
+(2,2); those tiles run `chip_host_rx` (BRISC, L1 words 3840..3841), and
+the test checks both host cache hierarchies.
+
 ## Datapath details
 
 - `unpacker`: reads one tile sequentially from L1 (one word per 2 or 4
-  elements), converts to bf16, writes elements row-major into the Src file.
+  elements, or one word per element for format 3 fp32), converts to bf16
+  (formats 0..2) or passes fp32 unchanged (format 3), writes elements
+  row-major into the 32-bit Src file. bf16 results occupy bits [15:0]
+  with bits [31:16] = 0.
 - `fpu_matmul`: loops over (i,j) and k in steps of `LANES`. Each cycle it
-  reads `LANES` bf16 A elements and `LANES` bf16 B elements, forms exact
-  fp32 products (`bf16 x bf16` fits fp32), and accumulates in fp32 in
-  increasing k order. On the last k block it writes `Dst[i][j]`.
+  reads `LANES` A elements and `LANES` B elements. With `FPU_CFG[0]=0`
+  they are bf16 in bits [15:0]; with `FPU_CFG[0]=1` they are native fp32.
+  Products are written to fp32 (bf16 x bf16 is exact; fp32 x fp32 uses
+  round-to-nearest-even) and accumulated in fp32 in increasing k order.
+  On the last k block it writes `Dst[i][j]`.
   Cycles = `TILE*TILE*(TILE/LANES)`.
 - `sfpu`: for each Dst row, processes `LANES` consecutive fp32 elements per
   beat (`TILE/LANES` beats). Unary ops: 0 RELU, 1 EXP, 2 SQRT, 3 SIN,
   4 GELU, 5 NEG, 6 ABS. Non-linear ops convert to Q16.16 and back.
+  The separate 128-bit vector path runs the same unary ops on four fp32
+  lanes held in `VEC128_D0..D3` (2 cycles) and writes the result back
+  in place.
 - `packer p`: reads its Dst rows, converts fp32 -> bf16 (round to nearest
   even), writes pairs as `{hi, lo}` to L1 from its base address.
 - `l1_arbiter`: per-bank round-robin; read data returns one cycle after
   grant (`rvalid`), writes complete in the grant cycle.
 - `noc_router`: 5 ports (LOCAL, N, E, S, W), 4-deep input FIFOs, flit format
   `{head, tail, dst_x[1:0], dst_y[1:0], payload[31:0]}` (38 bits), torus XY
-  route, per-output round-robin arbitration.
+  route, per-output round-robin arbitration. NoC0's local port connects to the
+  NoC0 FIFO registers (used by BRISC); NoC1's local port connects to the NoC1
+  FIFO registers (used by NCRISC).
+- `riscv_core`: PicoRV32 with MUL/DIV, 2 KiB IMEM macro, 8 KiB D-scratch
+  (two `sram_1024x32` banks), L1 data master port and MMIO port.
 
 ## Floating point behaviour
 
 - bf16 = top 16 bits of binary32. `bf16_mul_fp32` is exact for normal
   values; overflow -> inf, underflow -> signed zero.
+- `fp32_mul`: round-to-nearest-even, denormals flushed, NaN -> quiet NaN,
+  inf * 0 -> NaN.
 - `fp32_add`: round-to-nearest-even, denormals flushed, NaN -> quiet NaN,
   inf-inf -> NaN.
 - `fp32_to_bf16`, `fp16_to_bf16`: round-to-nearest-even.
