@@ -157,6 +157,28 @@ and 8.8 GiB peak memory, reported 0 check problems, and wrote a 125 MB
 5 `sram_512x32`, 2 `sram_4096x32_nr`, 1 `sram_dst_4096x32`, 14,069 DFFs and
 ASAP5 standard cells, with chip area 593107.55 um^2 (macro area unknown).
 
+A full PnR attempt then used this netlist with `tile64_mem.env`
+(`flow/run.sh route`). OpenROAD read the netlist and macro views, placed all
+34 macros in one bottom row, and finished global placement after about 18
+minutes (1,090,534 cells, final HPWL 11,709,702.90 um, 30% utilization).
+Detailed placement legalization then did not finish. After about 30 minutes
+total and 8 legalization iterations it still had 870,711 violations and
+329,435 illegal cells, at about 1 minute per iteration. Memory stayed at
+about 2.6-3.0 GiB (below the 4.8 GiB limit) and CPU use was about 1-2 cores.
+The run was stopped before CTS, global route, detailed route, and GDS merge,
+so there is no `routed.def` or `final.gds` for the full TILE=64 tile.
+
+Options to get full TILE=64 PnR to finish:
+
+1. Run OpenROAD on an x86 server with many fast cores and more memory. The
+   ARM64 server cannot run the x86 OpenROAD image.
+2. Improve the floorplan and macro placement. All 34 macros sit in one bottom
+   row, and spreading them may make legalization easier.
+3. Reduce the cell count, for example with block-level synthesis, black
+   boxes for FPU/SFPU blocks, or a smaller tile for full PnR.
+4. Keep using the TILE=64 smoke configs for macro placement and routing
+   checks, and use TILE=8 or TILE=32 for full-tile PnR.
+
 Small physical-topology smoke tests place and route the macros:
 
 - `flow/configs/tile64_phys_smoke.env` (ASAP5) and
