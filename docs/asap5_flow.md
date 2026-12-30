@@ -179,6 +179,18 @@ Options to get full TILE=64 PnR to finish:
 4. Keep using the TILE=64 smoke configs for macro placement and routing
    checks, and use TILE=8 or TILE=32 for full-tile PnR.
 
+An optional macro placement experiment, `flow/macro_place/tile64_spread.tcl`,
+places the 34 TILE=64 macros on a 6x6 grid across the floorplan. Enable it
+with:
+
+```bash
+CFG=flow/configs/tile64_mem.env MACRO_PLACE_TCL=flow/macro_place/tile64_spread.tcl bash flow/run.sh route
+```
+
+In a TILE=64 test it finished global placement with final HPWL 12,159,971.59
+um, but legalization still had 822,113 violations after 20 iterations and
+about 16 minutes. It did not speed up legalization.
+
 Small physical-topology smoke tests place and route the macros:
 
 - `flow/configs/tile64_phys_smoke.env` (ASAP5) and
