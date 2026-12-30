@@ -1,6 +1,7 @@
 // tb_chip.v - chip-level test for the small Blackhole-style grid.
 //
-// Grid: 4x4 torus cells (2x2 Tensix tiles + 2 DRAM + 2 ETH + 2 hosts).
+// Grid: 4x4 torus cells with 4-bit NoC coordinates (2x2 Tensix tiles +
+// 2 DRAM + 2 ETH + 2 hosts).
 //   - source tile at (2,1) sends 4 words to sink tile at (1,1) on NoC0
 //   - sink tile receives them into L1 and echoes them back to (2,1)
 //   - source NCRISC sends 4 words to sink tile on NoC1 and gets the echo back
@@ -29,7 +30,7 @@ module tb_chip;
     wire [127:0]    host_rsp_rdata;
     reg  [1:0]      host_noc_tx_valid;
     wire [1:0]      host_noc_tx_ready;
-    reg  [7:0]      host_noc_tx_dst;
+    reg  [15:0]     host_noc_tx_dst;
     reg  [63:0]     host_noc_tx_payload;
     reg  [1:0]      host_noc_tx_last;
 
@@ -157,13 +158,13 @@ module tb_chip;
 
     task automatic host_send_flit;
         input integer h;
-        input [3:0]   dst;
+        input [7:0]   dst;
         input [31:0]  payload;
         input         last;
         begin
             @(negedge clk);
             host_noc_tx_valid[h] = 1'b1;
-            host_noc_tx_dst[h*4 +: 4] = dst;
+            host_noc_tx_dst[h*8 +: 8] = dst;
             host_noc_tx_payload[h*32 +: 32] = payload;
             host_noc_tx_last[h] = last;
             @(posedge clk);
@@ -187,7 +188,7 @@ module tb_chip;
         host_req_addr = 128'd0;
         host_req_wdata = 128'd0;
         host_noc_tx_valid = 2'b00;
-        host_noc_tx_dst = 8'd0;
+        host_noc_tx_dst = 16'd0;
         host_noc_tx_payload = 64'd0;
         host_noc_tx_last = 2'b00;
 
@@ -393,20 +394,20 @@ module tb_chip;
         begin : chk_resp
             integer e;
             e = errors;
-            if (src_l1_read(12'd3854) !== 32'hD0DE_AD01) begin
-                $display("DRAM response word got %h want d0dead01", src_l1_read(12'd3854));
+            if (src_l1_read(12'd3854) !== 32'h0DDE_AD01) begin
+                $display("DRAM response word got %h want 0ddead01", src_l1_read(12'd3854));
                 errors = errors + 1;
             end
-            if (src_l1_read(12'd3855) !== 32'hE0E7_E702) begin
-                $display("ETH response word got %h want e0e7e702", src_l1_read(12'd3855));
+            if (src_l1_read(12'd3855) !== 32'h0EE7_E702) begin
+                $display("ETH response word got %h want 0ee7e702", src_l1_read(12'd3855));
                 errors = errors + 1;
             end
-            if (src_l1_read(12'd3856) !== 32'hF040_5703) begin
-                $display("host0 response word got %h want f0405703", src_l1_read(12'd3856));
+            if (src_l1_read(12'd3856) !== 32'h0F40_5703) begin
+                $display("host0 response word got %h want 0f405703", src_l1_read(12'd3856));
                 errors = errors + 1;
             end
-            if (src_l1_read(12'd3857) !== 32'hF040_5704) begin
-                $display("host1 response word got %h want f0405704", src_l1_read(12'd3857));
+            if (src_l1_read(12'd3857) !== 32'h0F40_5704) begin
+                $display("host1 response word got %h want 0f405704", src_l1_read(12'd3857));
                 errors = errors + 1;
             end
             if (errors == e)
@@ -414,7 +415,7 @@ module tb_chip;
         end
 
         // DRAM core received its request flit
-        if (dut.g_row[1].g_col[0].g_node.g_dram.u_dram.mem[0] !== 32'h60DE_AD01) begin
+        if (dut.g_row[1].g_col[0].g_node.g_dram.u_dram.mem[0] !== 32'h12DE_AD01) begin
             errors = errors + 1;
             $display("FAIL: DRAM core mem[0] = %h", dut.g_row[1].g_col[0].g_node.g_dram.u_dram.mem[0]);
         end else begin
@@ -422,7 +423,7 @@ module tb_chip;
         end
 
         // Ethernet core received its request flit
-        if (dut.g_row[0].g_col[1].g_node.g_eth.u_eth.last_payload !== 32'h60E7_E702) begin
+        if (dut.g_row[0].g_col[1].g_node.g_eth.u_eth.last_payload !== 32'h12E7_E702) begin
             errors = errors + 1;
             $display("FAIL: ETH core last_payload = %h",
                      dut.g_row[0].g_col[1].g_node.g_eth.u_eth.last_payload);
@@ -431,7 +432,7 @@ module tb_chip;
         end
 
         // Host 0 NoC endpoint received its request flit
-        if ((dut.g_row[1].g_col[3].g_node.g_host.u_host.noc_last_payload !== 32'h6040_5703) ||
+        if ((dut.g_row[1].g_col[3].g_node.g_host.u_host.noc_last_payload !== 32'h1240_5703) ||
             (dut.g_row[1].g_col[3].g_node.g_host.u_host.noc_rx_count === 32'd0)) begin
             errors = errors + 1;
             $display("FAIL: host0 NoC endpoint count=%0d payload=%h",
@@ -442,7 +443,7 @@ module tb_chip;
         end
 
         // Host 1 NoC endpoint received its request flit
-        if ((dut.g_row[2].g_col[3].g_node.g_host.u_host.noc_last_payload !== 32'h6040_5704) ||
+        if ((dut.g_row[2].g_col[3].g_node.g_host.u_host.noc_last_payload !== 32'h1240_5704) ||
             (dut.g_row[2].g_col[3].g_node.g_host.u_host.noc_rx_count === 32'd0)) begin
             errors = errors + 1;
             $display("FAIL: host1 NoC endpoint count=%0d payload=%h",
@@ -453,12 +454,12 @@ module tb_chip;
         end
 
         // ------------------------------------------- host-to-tile NoC path
-        // host 0 (3,1) -> tile (1,2): dst {x=1, y=2} -> (2<<2)|1 = 9
-        host_send_flit(0, 4'd9, 32'hA110_0000, 1'b0);
-        host_send_flit(0, 4'd9, 32'hA110_0001, 1'b1);
-        // host 1 (3,2) -> tile (2,2): dst {x=2, y=2} -> (2<<2)|2 = 10
-        host_send_flit(1, 4'd10, 32'hB220_0000, 1'b0);
-        host_send_flit(1, 4'd10, 32'hB220_0001, 1'b1);
+        // host 0 (3,1) -> tile (1,2): dst {x=1, y=2} -> (2<<4)|1 = 0x21
+        host_send_flit(0, 8'h21, 32'hA110_0000, 1'b0);
+        host_send_flit(0, 8'h21, 32'hA110_0001, 1'b1);
+        // host 1 (3,2) -> tile (2,2): dst {x=2, y=2} -> (2<<4)|2 = 0x22
+        host_send_flit(1, 8'h22, 32'hB220_0000, 1'b0);
+        host_send_flit(1, 8'h22, 32'hB220_0001, 1'b1);
 
         timeout = 0;
         while (((hrx0_stage[0] !== 1'b1) || (hrx1_stage[0] !== 1'b1)) &&

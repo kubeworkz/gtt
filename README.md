@@ -58,7 +58,9 @@ wired to the NoC1 local port through separate MMIO FIFO register banks.
 ## Chip-level grid (`rtl/chip_top.v`)
 
 `chip_top` is a small scaled model of the Blackhole chip grid. The start
-grid is 4x4 torus cells (`GRID_X=2`, `GRID_Y=2` Tensix tiles):
+grid is 4x4 torus cells (`GRID_X=2`, `GRID_Y=2` Tensix tiles). The NoC
+coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
+16x16 torus cells (14x14 Tensix tiles):
 
 ```
         x=0       x=1       x=2       x=3
@@ -82,16 +84,21 @@ grid is 4x4 torus cells (`GRID_X=2`, `GRID_Y=2` Tensix tiles):
 - Empty cells are pass-through router nodes. Peripheral cells attach to
   the NoC0 local port; NoC1 passes through them.
 - Peripheral NoC0 endpoints can send responses. A request payload is
-  `{reply_dst[3:0], body[27:0]}`, where `reply_dst = {dst_y[1:0],
-  dst_x[1:0]}`. The endpoint sends one response flit
-  `{tag[3:0], body[27:0]}` to `reply_dst` with tag `4'hD` (DRAM), `4'hE`
+  `{reply_dst[7:0], body[23:0]}`, where `reply_dst = {dst_y[3:0],
+  dst_x[3:0]}`. The endpoint sends one response flit
+  `{tag[3:0], body[23:0]}` to `reply_dst` with tag `4'hD` (DRAM), `4'hE`
   (Ethernet) or `4'hF` (host). The hosts also accept transmit packets on
-  their `host_noc_tx_*` ports.
+  their `host_noc_tx_*` ports (8-bit destination).
 - `tb_chip.v` runs chip firmware that sends a 4-word NoC0 packet and a
   4-word NoC1 packet between two Tensix tiles, echoes both back, sends
   request flits to a DRAM core, an Ethernet core and both hosts, and checks
   the 4 responses. It also sends 2-flit packets from host 0 to tile (1,2)
   and from host 1 to tile (2,2), and checks both host cache hierarchies.
+- `tb_chip8x8.v` runs the same current tile model on a larger 8x8 torus
+  cell grid (`GRID_X=6`, `GRID_Y=6`, 36 Tensix tiles) and checks the long
+  paths: source tile (6,6) to sink tile (1,1) with echo on NoC0 and NoC1,
+  request/response to DRAM (0,6), ETH (6,0) and hosts (7,1)/(7,2), and
+  host-to-tile packets to (1,6) and (6,1).
 
 ## Repository layout
 
@@ -130,7 +137,8 @@ bash tools/run_tests.sh
 ```
 
 The test script also generates the chip firmware (`firmware/chip_src.hex`,
-`firmware/chip_sink.hex`, `firmware/chip_idle.hex`).
+`firmware/chip_sink.hex`, `firmware/chip_idle.hex` and the `chip8_*`
+files for the 8x8 cell grid test).
 
 or run one test manually, for example the full-size tile test:
 
@@ -151,6 +159,7 @@ Testbenches:
 | `tb_tile.v` | TILE=8 full tile: 5 firmware cores, L1 preload, unpack, matmul, GELU, pack, NoC0 and NoC1 loop-back, MUL/DIV, D-scratch and 128-bit vector path check |
 | `tb_tile32.v` | TILE=32 full-size tile with 32 SFPU lanes: same flow (1024 outputs checked) |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
+| `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 

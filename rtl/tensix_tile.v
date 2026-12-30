@@ -29,22 +29,24 @@ module tensix_tile #(
     parameter TILE_Y     = 0,
     parameter L1_AW      = 12,
     parameter BANK_AW    = 10,
-    parameter MEM_MACRO  = 0
+    parameter MEM_MACRO  = 0,
+    parameter XW         = 4,
+    parameter YW         = 4
 ) (
     input  wire                 clk,
     input  wire                 rst,
     // NoC0 router ports: directions N, E, S, W (index 0..3)
-    output wire [4*38-1:0]      noc0_out_flit,
+    output wire [4*(34+XW+YW)-1:0] noc0_out_flit,
     output wire [3:0]           noc0_out_valid,
     input  wire [3:0]           noc0_out_ready,
-    input  wire [4*38-1:0]      noc0_in_flit,
+    input  wire [4*(34+XW+YW)-1:0] noc0_in_flit,
     input  wire [3:0]           noc0_in_valid,
     output wire [3:0]           noc0_in_ready,
     // NoC1 router ports
-    output wire [4*38-1:0]      noc1_out_flit,
+    output wire [4*(34+XW+YW)-1:0] noc1_out_flit,
     output wire [3:0]           noc1_out_valid,
     input  wire [3:0]           noc1_out_ready,
-    input  wire [4*38-1:0]      noc1_in_flit,
+    input  wire [4*(34+XW+YW)-1:0] noc1_in_flit,
     input  wire [3:0]           noc1_in_valid,
     output wire [3:0]           noc1_in_ready
 );
@@ -54,7 +56,7 @@ module tensix_tile #(
     localparam PACKERS = 4;
     localparam NCORES = 5;
     localparam NREQ = 11;
-    localparam FLIT_W = 38;
+    localparam FLIT_W = 34 + XW + YW;
 
     // ------------------------------------------------------------ core nets
     wire [NCORES-1:0]          c_l1_req, c_l1_we, c_l1_gnt, c_l1_rvalid;
@@ -125,7 +127,7 @@ module tensix_tile #(
     wire [1:0]                 ctrl_rx_valid, ctrl_rx_ready;
     wire [2*32-1:0]            ctrl_rx_data;
     wire [1:0]                 ctrl_tx_valid, ctrl_tx_ready;
-    wire [2*38-1:0]            ctrl_tx_flit;
+    wire [2*FLIT_W-1:0]        ctrl_tx_flit;
 
     genvar gi, gl, gp, gd;
     integer dl;
@@ -329,7 +331,7 @@ module tensix_tile #(
     endgenerate
 
     // --------------------------------------------------------- control regs
-    tile_ctrl #(.L1_AW(L1_AW)) u_ctrl (
+    tile_ctrl #(.L1_AW(L1_AW), .XW(XW), .YW(YW)) u_ctrl (
         .clk(clk), .rst(rst),
         .rd_en(c_ctrl_rd), .rd_addr(c_ctrl_raddr), .rd_data(c_ctrl_rdata),
         .wr_en(c_ctrl_we), .wr_addr(c_ctrl_waddr), .wr_data(c_ctrl_wdata),
@@ -366,7 +368,7 @@ module tensix_tile #(
         end
     endgenerate
 
-    noc_router #(.XW(2), .YW(2), .DW(32), .MX(2), .MY(2), .DEPTH(4), .X(TILE_X), .Y(TILE_Y)) u_noc0 (
+    noc_router #(.XW(XW), .YW(YW), .DW(32), .MX(2), .MY(2), .DEPTH(4), .X(TILE_X), .Y(TILE_Y)) u_noc0 (
         .clk(clk), .rst(rst),
         .in_valid(r0_in_valid), .in_ready(r0_in_ready), .in_flit(r0_in_flit),
         .out_valid(r0_out_valid), .out_ready(r0_out_ready), .out_flit(r0_out_flit)
@@ -394,7 +396,7 @@ module tensix_tile #(
         end
     endgenerate
 
-    noc_router #(.XW(2), .YW(2), .DW(32), .MX(2), .MY(2), .DEPTH(4), .X(TILE_X), .Y(TILE_Y)) u_noc1 (
+    noc_router #(.XW(XW), .YW(YW), .DW(32), .MX(2), .MY(2), .DEPTH(4), .X(TILE_X), .Y(TILE_Y)) u_noc1 (
         .clk(clk), .rst(rst),
         .in_valid(r1_in_valid), .in_ready(r1_in_ready), .in_flit(r1_in_flit),
         .out_valid(r1_out_valid), .out_ready(r1_out_ready), .out_flit(r1_out_flit)

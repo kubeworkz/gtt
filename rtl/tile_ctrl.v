@@ -17,14 +17,14 @@
 //   0xB0 NOC0_RX_STATUS (r bit0 = data available)
 //   0xB4 NOC0_RX_DATA   (r, pops one flit payload)
 //   0xB8 NOC0_TX_STATUS (r bit0 = space available)
-//   0xBC NOC0_TX_DST    (w: [1:0] dst_x, [3:2] dst_y; arms head flit)
+//   0xBC NOC0_TX_DST    (w: [XW-1:0] dst_x, [XW+:YW] dst_y; arms head flit)
 //   0xC0 NOC0_TX_DATA   (w: pushes payload flit, head=if armed, tail=0)
 //   0xC4 NOC0_TX_TAIL   (w: pushes payload flit, tail=1, disarms head)
 //   NoC1 (local port wired to NCRISC, core 1):
 //   0xE0 NOC1_RX_STATUS (r bit0 = data available)
 //   0xE4 NOC1_RX_DATA   (r, pops one flit payload)
 //   0xE8 NOC1_TX_STATUS (r bit0 = space available)
-//   0xEC NOC1_TX_DST    (w: [1:0] dst_x, [3:2] dst_y; arms head flit)
+//   0xEC NOC1_TX_DST    (w: [XW-1:0] dst_x, [XW+:YW] dst_y; arms head flit)
 //   0xF0 NOC1_TX_DATA   (w: pushes payload flit, head=if armed, tail=0)
 //   0xF4 NOC1_TX_TAIL   (w: pushes payload flit, tail=1, disarms head)
 //   0xD0 GLOBAL_BUSY    (r: {p3,p2,p1,p0,sfpu,fpu,u1,u0})
@@ -34,7 +34,9 @@
 // Any of the 5 cores may read any register. Writes are processed in core
 // index order (at most one core writes the same register in practice).
 module tile_ctrl #(
-    parameter L1_AW = 12
+    parameter L1_AW = 12,
+    parameter XW    = 4,
+    parameter YW    = 4
 ) (
     input  wire                 clk,
     input  wire                 rst,
@@ -74,9 +76,11 @@ module tile_ctrl #(
     input  wire [2*32-1:0]      rx_data,
     output wire [1:0]           rx_ready,
     output wire [1:0]           tx_valid,
-    output wire [2*38-1:0]      tx_flit,
+    output wire [2*(34+XW+YW)-1:0] tx_flit,
     input  wire [1:0]           tx_ready
 );
+    localparam FLIT_W = 34 + XW + YW;
+    localparam DST_W  = XW + YW;
     reg [31:0]       scratch;
     reg [4:0]        stage;
     reg [L1_AW-1:0]  u_base_r [0:1];
@@ -89,12 +93,12 @@ module tile_ctrl #(
     reg              v128_done_r;
 
     // Per-router TX state and FIFOs (port 0 = NoC0, port 1 = NoC1).
-    reg [3:0]        tx_dst  [0:1];
+    reg [DST_W-1:0]  tx_dst  [0:1];
     reg              tx_head [0:1];
     reg [31:0]       rxf  [0:7];
     reg [1:0]        rx_rp [0:1], rx_wp [0:1];
     reg [2:0]        rx_cnt [0:1];
-    reg [37:0]       txf  [0:7];
+    reg [FLIT_W-1:0] txf  [0:7];
     reg [1:0]        tx_rp [0:1], tx_wp [0:1];
     reg [2:0]        tx_cnt [0:1];
 
@@ -115,7 +119,7 @@ module tile_ctrl #(
         for (gn = 0; gn < 2; gn = gn + 1) begin : g_fifo
             assign rx_ready[gn] = (rx_cnt[gn] < 3'd4);
             assign tx_valid[gn] = (tx_cnt[gn] != 3'd0);
-            assign tx_flit[gn*38 +: 38] = txf[gn*4 + tx_rp[gn]];
+            assign tx_flit[gn*FLIT_W +: FLIT_W] = txf[gn*4 + tx_rp[gn]];
         end
     endgenerate
 
@@ -177,11 +181,11 @@ module tile_ctrl #(
                 8'hB0: v = {31'd0, (rx_cnt[0] != 3'd0)};
                 8'hB4: v = (rx_cnt[0] != 3'd0) ? rxf[rx_rp[0]] : 32'd0;
                 8'hB8: v = {31'd0, (tx_cnt[0] < 3'd4)};
-                8'hBC: v = {28'd0, tx_dst[0]};
+                8'hBC: v = {{(32-DST_W){1'b0}}, tx_dst[0]};
                 8'hE0: v = {31'd0, (rx_cnt[1] != 3'd0)};
                 8'hE4: v = (rx_cnt[1] != 3'd0) ? rxf[4 + rx_rp[1]] : 32'd0;
                 8'hE8: v = {31'd0, (tx_cnt[1] < 3'd4)};
-                8'hEC: v = {28'd0, tx_dst[1]};
+                8'hEC: v = {{(32-DST_W){1'b0}}, tx_dst[1]};
                 default: ;
                 endcase
             end
@@ -193,7 +197,7 @@ module tile_ctrl #(
     reg [1:0]      rx_pop;
     reg [1:0]      tx_push;
     reg [1:0]      tx_push_tail;
-    reg [2*38-1:0] tx_push_flit;
+    reg [2*FLIT_W-1:0] tx_push_flit;
     integer    k;
 
     always @* begin
@@ -207,29 +211,29 @@ module tile_ctrl #(
 
         tx_push      = 2'b00;
         tx_push_tail = 2'b00;
-        tx_push_flit = {2*38{1'b0}};
+        tx_push_flit = {2*FLIT_W{1'b0}};
         for (k = 0; k < 5; k = k + 1) begin
             if (wr_en[k]) begin
                 if ((wr_addr[k*8 +: 8] == 8'hC0) && (tx_cnt[0] < 3'd4)) begin
                     tx_push[0] = 1'b1;
                     tx_push_tail[0] = 1'b0;
-                    tx_push_flit[0 +: 38] = {tx_head[0], 1'b0,
-                        tx_dst[0][1:0], tx_dst[0][3:2], wr_data[k*32 +: 32]};
+                    tx_push_flit[0 +: FLIT_W] = {tx_head[0], 1'b0,
+                        tx_dst[0][XW-1:0], tx_dst[0][XW +: YW], wr_data[k*32 +: 32]};
                 end else if ((wr_addr[k*8 +: 8] == 8'hC4) && (tx_cnt[0] < 3'd4)) begin
                     tx_push[0] = 1'b1;
                     tx_push_tail[0] = 1'b1;
-                    tx_push_flit[0 +: 38] = {tx_head[0], 1'b1,
-                        tx_dst[0][1:0], tx_dst[0][3:2], wr_data[k*32 +: 32]};
+                    tx_push_flit[0 +: FLIT_W] = {tx_head[0], 1'b1,
+                        tx_dst[0][XW-1:0], tx_dst[0][XW +: YW], wr_data[k*32 +: 32]};
                 end else if ((wr_addr[k*8 +: 8] == 8'hF0) && (tx_cnt[1] < 3'd4)) begin
                     tx_push[1] = 1'b1;
                     tx_push_tail[1] = 1'b0;
-                    tx_push_flit[38 +: 38] = {tx_head[1], 1'b0,
-                        tx_dst[1][1:0], tx_dst[1][3:2], wr_data[k*32 +: 32]};
+                    tx_push_flit[FLIT_W +: FLIT_W] = {tx_head[1], 1'b0,
+                        tx_dst[1][XW-1:0], tx_dst[1][XW +: YW], wr_data[k*32 +: 32]};
                 end else if ((wr_addr[k*8 +: 8] == 8'hF4) && (tx_cnt[1] < 3'd4)) begin
                     tx_push[1] = 1'b1;
                     tx_push_tail[1] = 1'b1;
-                    tx_push_flit[38 +: 38] = {tx_head[1], 1'b1,
-                        tx_dst[1][1:0], tx_dst[1][3:2], wr_data[k*32 +: 32]};
+                    tx_push_flit[FLIT_W +: FLIT_W] = {tx_head[1], 1'b1,
+                        tx_dst[1][XW-1:0], tx_dst[1][XW +: YW], wr_data[k*32 +: 32]};
                 end
             end
         end
@@ -241,7 +245,7 @@ module tile_ctrl #(
             integer kk;
             always @(posedge clk) begin
                 if (rst) begin
-                    tx_dst[gn]  <= 4'd0;
+                    tx_dst[gn]  <= {DST_W{1'b0}};
                     tx_head[gn] <= 1'b0;
                     rx_rp[gn]   <= 2'd0;
                     rx_wp[gn]   <= 2'd0;
@@ -264,7 +268,7 @@ module tile_ctrl #(
 
                     // TX FIFO
                     if (tx_push[gn]) begin
-                        txf[gn*4 + tx_wp[gn]] <= tx_push_flit[gn*38 +: 38];
+                        txf[gn*4 + tx_wp[gn]] <= tx_push_flit[gn*FLIT_W +: FLIT_W];
                         tx_wp[gn] <= tx_wp[gn] + 2'd1;
                     end
                     if (tx_pop[gn]) tx_rp[gn] <= tx_rp[gn] + 2'd1;
@@ -279,11 +283,11 @@ module tile_ctrl #(
                     for (kk = 0; kk < 5; kk = kk + 1) begin
                         if (wr_en[kk]) begin
                             if ((gn == 0) && (wr_addr[kk*8 +: 8] == 8'hBC)) begin
-                                tx_dst[gn]  <= wr_data[kk*32 +: 4];
+                                tx_dst[gn]  <= wr_data[kk*32 +: DST_W];
                                 tx_head[gn] <= 1'b1;
                             end
                             if ((gn == 1) && (wr_addr[kk*8 +: 8] == 8'hEC)) begin
-                                tx_dst[gn]  <= wr_data[kk*32 +: 4];
+                                tx_dst[gn]  <= wr_data[kk*32 +: DST_W];
                                 tx_head[gn] <= 1'b1;
                             end
                         end

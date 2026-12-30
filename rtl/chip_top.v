@@ -1,7 +1,8 @@
 // chip_top.v - clean-room scaled model of the Blackhole chip grid.
 //
 // Small start grid (GRID_X x GRID_Y Tensix tiles, default 2x2) laid out on
-// a (GRID_X+2) x (GRID_Y+2) torus of 2-bit router cells:
+// a (GRID_X+2) x (GRID_Y+2) torus of XW/YW-bit router cells (default 4-bit
+// coordinates, up to 16x16 cells):
 //   - Tensix tiles in the middle (x = 1..GRID_X, y = 1..GRID_Y)
 //   - DRAM cores on the west edge (x = 0, one per tile row)
 //   - Ethernet cores on the north edge (y = 0, one per tile column)
@@ -18,7 +19,9 @@ module chip_top #(
     parameter BANK_AW    = 10,
     parameter MEM_MACRO  = 0,
     parameter GRID_X     = 2,
-    parameter GRID_Y     = 2
+    parameter GRID_Y     = 2,
+    parameter XW         = 4,
+    parameter YW         = 4
 ) (
     input  wire                 clk,
     input  wire                 rst,
@@ -34,11 +37,11 @@ module chip_top #(
     // host model packet transmit ports: host 0 and host 1
     input  wire [1:0]           host_noc_tx_valid,
     output wire [1:0]           host_noc_tx_ready,
-    input  wire [2*4-1:0]       host_noc_tx_dst,
+    input  wire [2*(XW+YW)-1:0] host_noc_tx_dst,
     input  wire [2*32-1:0]      host_noc_tx_payload,
     input  wire [1:0]           host_noc_tx_last
 );
-    localparam FLIT_W = 38;
+    localparam FLIT_W = 34 + XW + YW;
     localparam GW     = GRID_X + 2;
     localparam GH     = GRID_Y + 2;
 
@@ -130,7 +133,7 @@ module chip_top #(
                     tensix_tile #(
                         .TILE(TILE), .FPU_LANES(FPU_LANES), .SFPU_LANES(SFPU_LANES),
                         .TILE_X(gx), .TILE_Y(gy), .L1_AW(L1_AW), .BANK_AW(BANK_AW),
-                        .MEM_MACRO(MEM_MACRO)
+                        .MEM_MACRO(MEM_MACRO), .XW(XW), .YW(YW)
                     ) u_tile (
                         .clk(clk), .rst(rst),
                         .noc0_out_flit(c0_out_flit[CID*4*FLIT_W +: 4*FLIT_W]),
@@ -151,7 +154,7 @@ module chip_top #(
                     wire [FLIT_W-1:0] ep_tx_flit, ep_rx_flit;
 
                     chip_node #(
-                        .XW(2), .YW(2), .DW(32), .GW(GW), .GH(GH),
+                        .XW(XW), .YW(YW), .DW(32), .GW(GW), .GH(GH),
                         .DEPTH(4), .X(gx), .Y(gy)
                     ) u_node (
                         .clk(clk), .rst(rst),
@@ -176,7 +179,7 @@ module chip_top #(
                     );
 
                     if (KIND == KIND_DRAM) begin : g_dram
-                        dram_core #(.MEM_AW(8)) u_dram (
+                        dram_core #(.MEM_AW(8), .XW(XW), .YW(YW)) u_dram (
                             .clk(clk), .rst(rst),
                             .noc_rx_valid(ep_rx_valid), .noc_rx_flit(ep_rx_flit),
                             .noc_rx_ready(ep_rx_ready),
@@ -184,7 +187,7 @@ module chip_top #(
                             .noc_tx_ready(ep_tx_ready)
                         );
                     end else if (KIND == KIND_ETH) begin : g_eth
-                        eth_core u_eth (
+                        eth_core #(.XW(XW), .YW(YW)) u_eth (
                             .clk(clk), .rst(rst),
                             .noc_rx_valid(ep_rx_valid), .noc_rx_flit(ep_rx_flit),
                             .noc_rx_ready(ep_rx_ready),
@@ -193,7 +196,7 @@ module chip_top #(
                         );
                     end else if ((KIND == KIND_HOST0) || (KIND == KIND_HOST1)) begin : g_host
                         localparam integer HIDX = (KIND == KIND_HOST0) ? 0 : 1;
-                        big_riscv_host #(.ADDR_W(64)) u_host (
+                        big_riscv_host #(.ADDR_W(64), .XW(XW), .YW(YW)) u_host (
                             .clk(clk), .rst(rst),
                             .req_valid(host_req_valid[HIDX]),
                             .req_ready(host_req_ready[HIDX]),
@@ -209,7 +212,7 @@ module chip_top #(
                             .noc_tx_ready(ep_tx_ready),
                             .tx_valid(host_noc_tx_valid[HIDX]),
                             .tx_ready(host_noc_tx_ready[HIDX]),
-                            .tx_dst(host_noc_tx_dst[HIDX*4 +: 4]),
+                            .tx_dst(host_noc_tx_dst[HIDX*(XW+YW) +: (XW+YW)]),
                             .tx_payload(host_noc_tx_payload[HIDX*32 +: 32]),
                             .tx_last(host_noc_tx_last[HIDX]),
                             .l1i_hits(), .l1i_misses(), .l1d_hits(), .l1d_misses(),

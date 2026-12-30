@@ -16,7 +16,9 @@ module big_riscv_host #(
     parameter L1D_KB = 32,
     parameter L2_KB  = 128,
     parameter L3_KB  = 2048,
-    parameter MEM_AW = 10
+    parameter MEM_AW = 10,
+    parameter XW     = 4,
+    parameter YW     = 4
 ) (
     input  wire                 clk,
     input  wire                 rst,
@@ -31,15 +33,15 @@ module big_riscv_host #(
     output reg  [63:0]          rsp_rdata,
     // NoC endpoint (router local port); receives flits
     input  wire                 noc_rx_valid,
-    input  wire [37:0]          noc_rx_flit,
+    input  wire [33+XW+YW:0]    noc_rx_flit,
     output wire                 noc_rx_ready,
     output wire                 noc_tx_valid,
-    output wire [37:0]          noc_tx_flit,
+    output wire [33+XW+YW:0]    noc_tx_flit,
     input  wire                 noc_tx_ready,
     // host packet transmit request into the NoC endpoint
     input  wire                 tx_valid,
     output wire                 tx_ready,
-    input  wire [3:0]           tx_dst,     // [1:0] dst_x, [3:2] dst_y
+    input  wire [XW+YW-1:0]     tx_dst,     // [XW-1:0] dst_x, [XW+:YW] dst_y
     input  wire [31:0]          tx_payload,
     input  wire                 tx_last,
     // model status
@@ -55,6 +57,9 @@ module big_riscv_host #(
     output reg  [31:0]          noc_last_payload
 );
     localparam LINE_B = 64;
+    localparam FLIT_W = 34 + XW + YW;
+    localparam RQ_W   = XW + YW;
+    localparam BODY_W = 32 - RQ_W;
     localparam L1I_SETS = (L1I_KB * 1024) / (LINE_B * 2);
     localparam L1D_SETS = (L1D_KB * 1024) / (LINE_B * 4);
     localparam L2_SETS  = (L2_KB  * 1024) / (LINE_B * 8);
@@ -75,7 +80,7 @@ module big_riscv_host #(
     reg              tx_head;
     reg              tx_in_packet;
     reg              resp_pending;
-    reg [3:0]        resp_dst;
+    reg [RQ_W-1:0]   resp_dst;
     reg [31:0]       resp_payload;
     reg [63:0]       backing_mem [0:(1<<MEM_AW)-1];
 
@@ -128,8 +133,8 @@ module big_riscv_host #(
     assign noc_rx_ready = !resp_pending && !tx_in_packet;
     assign noc_tx_valid = use_resp ? 1'b1 : tx_valid;
     assign noc_tx_flit  = use_resp
-        ? {1'b1, 1'b1, resp_dst[1:0], resp_dst[3:2], resp_payload}
-        : {tx_head, tx_last, tx_dst[1:0], tx_dst[3:2], tx_payload};
+        ? {1'b1, 1'b1, resp_dst[XW-1:0], resp_dst[XW +: YW], resp_payload}
+        : {tx_head, tx_last, tx_dst[XW-1:0], tx_dst[XW +: YW], tx_payload};
     assign tx_ready     = !use_resp && noc_tx_ready;
 
     // ---------------------------------------------------------- FSM
@@ -155,7 +160,7 @@ module big_riscv_host #(
             tx_head          <= 1'b1;
             tx_in_packet     <= 1'b0;
             resp_pending     <= 1'b0;
-            resp_dst         <= 4'd0;
+            resp_dst         <= {RQ_W{1'b0}};
             resp_payload     <= 32'd0;
         end else begin
             rsp_valid <= 1'b0;
@@ -168,8 +173,9 @@ module big_riscv_host #(
             if (noc_rx_valid && noc_rx_ready) begin
                 noc_rx_count     <= noc_rx_count + 1'b1;
                 noc_last_payload <= noc_rx_flit[31:0];
-                resp_dst         <= noc_rx_flit[31:28];
-                resp_payload     <= {4'hF, noc_rx_flit[27:0]};
+                resp_dst         <= noc_rx_flit[32-RQ_W +: RQ_W];
+                resp_payload     <= {{(RQ_W-4){1'b0}}, 4'hF,
+                                     noc_rx_flit[BODY_W-1:0]};
                 resp_pending     <= 1'b1;
             end
             case (state)

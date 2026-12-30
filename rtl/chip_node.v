@@ -17,28 +17,28 @@ module chip_node #(
     input  wire                 clk,
     input  wire                 rst,
     // NoC0 router ports: directions N, E, S, W (index 0..3)
-    output wire [4*38-1:0]      noc0_out_flit,
+    output wire [4*(34+XW+YW)-1:0] noc0_out_flit,
     output wire [3:0]           noc0_out_valid,
     input  wire [3:0]           noc0_out_ready,
-    input  wire [4*38-1:0]      noc0_in_flit,
+    input  wire [4*(34+XW+YW)-1:0] noc0_in_flit,
     input  wire [3:0]           noc0_in_valid,
     output wire [3:0]           noc0_in_ready,
     // NoC1 router ports
-    output wire [4*38-1:0]      noc1_out_flit,
+    output wire [4*(34+XW+YW)-1:0] noc1_out_flit,
     output wire [3:0]           noc1_out_valid,
     input  wire [3:0]           noc1_out_ready,
-    input  wire [4*38-1:0]      noc1_in_flit,
+    input  wire [4*(34+XW+YW)-1:0] noc1_in_flit,
     input  wire [3:0]           noc1_in_valid,
     output wire [3:0]           noc1_in_ready,
     // NoC0 local endpoint interface
     input  wire                 local0_tx_valid,
-    input  wire [37:0]          local0_tx_flit,
+    input  wire [33+XW+YW:0]    local0_tx_flit,
     output wire                 local0_tx_ready,
     output wire                 local0_rx_valid,
-    output wire [37:0]          local0_rx_flit,
+    output wire [33+XW+YW:0]    local0_rx_flit,
     input  wire                 local0_rx_ready
 );
-    localparam FLIT_W = 38;
+    localparam FLIT_W = 34 + XW + YW;
 
     // ---------------------------------------------------------- NoC0 router
     wire [4:0]          r0_in_valid, r0_in_ready, r0_out_valid, r0_out_ready;

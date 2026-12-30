@@ -64,13 +64,13 @@ L1 bank = word address bits [11:10], row = bits [9:0].
 | 0xB0 | NOC0_RX_STATUS | r | bit0 = flit available |
 | 0xB4 | NOC0_RX_DATA | r | read pops one payload |
 | 0xB8 | NOC0_TX_STATUS | r | bit0 = FIFO has space |
-| 0xBC | NOC0_TX_DST | w | [1:0] dst_x, [3:2] dst_y; arms the head bit |
+| 0xBC | NOC0_TX_DST | w | [XW-1:0] dst_x, [XW+:YW] dst_y (4-bit each); arms the head bit |
 | 0xC0 | NOC0_TX_DATA | w | pushes payload flit with tail=0 |
 | 0xC4 | NOC0_TX_TAIL | w | pushes payload flit with tail=1, disarms head |
 | 0xE0 | NOC1_RX_STATUS | r | bit0 = flit available |
 | 0xE4 | NOC1_RX_DATA | r | read pops one payload |
 | 0xE8 | NOC1_TX_STATUS | r | bit0 = FIFO has space |
-| 0xEC | NOC1_TX_DST | w | [1:0] dst_x, [3:2] dst_y; arms the head bit |
+| 0xEC | NOC1_TX_DST | w | [XW-1:0] dst_x, [XW+:YW] dst_y (4-bit each); arms the head bit |
 | 0xF0 | NOC1_TX_DATA | w | pushes payload flit with tail=0 |
 | 0xF4 | NOC1_TX_TAIL | w | pushes payload flit with tail=1, disarms head |
 | 0xD0 | GLOBAL_BUSY | r | 8 engine busy bits |
@@ -80,7 +80,8 @@ L1 bank = word address bits [11:10], row = bits [9:0].
 ## Chip-level grid (`rtl/chip_top.v`)
 
 A small chip-level model starts with a 2x2 Tensix tile grid on a 4x4
-torus (`GRID_X=2`, `GRID_Y=2`, 2-bit router coordinates):
+torus (`GRID_X=2`, `GRID_Y=2`). Router coordinates are 4 bits per axis
+(`XW=4`, `YW=4`), which allows torus grids up to 16x16 cells:
 
 | Cell | Position | Model |
 | --- | --- | --- |
@@ -112,8 +113,8 @@ memory; tags, valid bits, replacement pointers and hit/miss counters are
 modelled. The host NoC endpoint can transmit packets (host TX request port
 on the host and the chip top) and receive flits (count and last payload
 stored). DRAM, Ethernet and host endpoints reply to request flits: request
-payload is `{reply_dst[3:0], body[27:0]}` with `reply_dst = {dst_y[1:0],
- dst_x[1:0]}`, and the response is one flit `{tag[3:0], body[27:0]}` to
+payload is `{reply_dst[7:0], body[23:0]}` with `reply_dst = {dst_y[3:0],
+ dst_x[3:0]}`, and the response is one flit `{tag[3:0], body[23:0]}` to
 `reply_dst` with tag `4'hD` (DRAM), `4'hE` (Ethernet) or `4'hF` (host).
 Each endpoint holds one outstanding request response at a time.
 
@@ -127,7 +128,11 @@ DRAM (0,1), ETH (1,0) and both hosts (3,1)/(3,2), and checks the 4
 response flits stored at L1 words 3854..3857. `tb/tb_chip.v` also sends a
 2-flit NoC0 packet from host 0 to tile (1,2) and from host 1 to tile
 (2,2); those tiles run `chip_host_rx` (BRISC, L1 words 3840..3841), and
-the test checks both host cache hierarchies.
+the test checks both host cache hierarchies. `tb/tb_chip8x8.v` repeats
+the checks on an 8x8 torus cell grid (`GRID_X=6`, `GRID_Y=6`, 36 tiles)
+with source tile (6,6), sink tile (1,1), DRAM (0,6), ETH (6,0), hosts
+(7,1)/(7,2) and receiver tiles (1,6)/(6,1); its firmware is the `chip8_*`
+set from `tools/gen_fw.py --chip`.
 
 ## Datapath details
 
@@ -154,10 +159,11 @@ the test checks both host cache hierarchies.
 - `l1_arbiter`: per-bank round-robin; read data returns one cycle after
   grant (`rvalid`), writes complete in the grant cycle.
 - `noc_router`: 5 ports (LOCAL, N, E, S, W), 4-deep input FIFOs, flit format
-  `{head, tail, dst_x[1:0], dst_y[1:0], payload[31:0]}` (38 bits), torus XY
-  route, per-output round-robin arbitration. NoC0's local port connects to the
-  NoC0 FIFO registers (used by BRISC); NoC1's local port connects to the NoC1
-  FIFO registers (used by NCRISC).
+  `{head, tail, dst_x[XW-1:0], dst_y[YW-1:0], payload[31:0]}` (42 bits with
+  the chip default `XW=4`, `YW=4`), torus XY route, per-output round-robin
+  arbitration. NoC0's local port connects to the NoC0 FIFO registers (used
+  by BRISC); NoC1's local port connects to the NoC1 FIFO registers (used by
+  NCRISC).
 - `riscv_core`: PicoRV32 with MUL/DIV, 2 KiB IMEM macro, 8 KiB D-scratch
   (two `sram_1024x32` banks), L1 data master port and MMIO port.
 

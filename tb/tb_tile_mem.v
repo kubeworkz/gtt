@@ -18,7 +18,7 @@ module tb_tile_mem;
     localparam FPU_LANES = 1;
     localparam SFPU_LANES = 1;
     localparam MEM_MACRO = 1;
-    localparam FLIT_W = 38;
+    localparam FLIT_W = 42;
     localparam N = TILE * TILE;
 
     reg clk = 1'b0;
@@ -176,7 +176,7 @@ module tb_tile_mem;
                 rx_valid_r = 4'b1000;
                 rx_flit_r = {4*FLIT_W{1'b0}};
                 rx_flit_r[3*FLIT_W +: FLIT_W] = {
-                    (f == 0), (f == 3), 2'd0, 2'd0, pl
+                    (f == 0), (f == 3), 4'd0, 4'd0, pl
                 };
                 @(posedge clk);
                 while (!noc0_in_ready[3]) @(posedge clk);
@@ -193,7 +193,7 @@ module tb_tile_mem;
                 rx1_valid_r = 4'b1000;
                 rx1_flit_r = {4*FLIT_W{1'b0}};
                 rx1_flit_r[3*FLIT_W +: FLIT_W] = {
-                    (f == 0), (f == 3), 2'd0, 2'd0, pl
+                    (f == 0), (f == 3), 4'd0, 4'd0, pl
                 };
                 @(posedge clk);
                 while (!noc1_in_ready[3]) @(posedge clk);
