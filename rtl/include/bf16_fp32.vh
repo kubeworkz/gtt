@@ -52,6 +52,67 @@ function [31:0] bf16_mul_fp32;
 endfunction
 
 // ---------------------------------------------------------------------------
+// fp32 x fp32 -> fp32 (round to nearest even, denormals flushed)
+// ---------------------------------------------------------------------------
+function [31:0] fp32_mul;
+    input [31:0] a;
+    input [31:0] b;
+    reg        sa, sb;
+    reg [7:0]  ea, eb;
+    reg [22:0] ma, mb;
+    reg [23:0] sig_a, sig_b, sig;
+    reg [24:0] sig_inc;
+    reg [47:0] prod;
+    reg        rbit, sbit;
+    reg signed [10:0] exp_calc;
+    begin
+        sa = a[31]; sb = b[31];
+        ea = a[30:23]; eb = b[30:23];
+        ma = a[22:0]; mb = b[22:0];
+        if ((ea == 8'hFF && ma != 23'd0) || (eb == 8'hFF && mb != 23'd0)) begin
+            fp32_mul = 32'h7FC0_0000;
+        end else if (ea == 8'hFF || eb == 8'hFF) begin
+            if (ea == 8'd0 || eb == 8'd0)
+                fp32_mul = 32'h7FC0_0000;       // inf * 0 -> NaN
+            else
+                fp32_mul = {sa ^ sb, 8'hFF, 23'd0};
+        end else if (ea == 8'd0 || eb == 8'd0) begin
+            fp32_mul = {sa ^ sb, 31'd0};
+        end else begin
+            sig_a = {1'b1, ma};
+            sig_b = {1'b1, mb};
+            prod  = sig_a * sig_b;
+            if (prod[47]) begin
+                sig      = prod[47:24];
+                rbit     = prod[23];
+                sbit     = |prod[22:0];
+                exp_calc = $signed({3'b000, ea}) + $signed({3'b000, eb}) - 11'sd126;
+            end else begin
+                sig      = prod[46:23];
+                rbit     = prod[22];
+                sbit     = |prod[21:0];
+                exp_calc = $signed({3'b000, ea}) + $signed({3'b000, eb}) - 11'sd127;
+            end
+            if (rbit && (sbit || sig[0])) begin
+                sig_inc = {1'b0, sig} + 25'd1;
+                if (sig_inc[24]) begin
+                    sig      = sig_inc[24:1];
+                    exp_calc = exp_calc + 11'sd1;
+                end else begin
+                    sig = sig_inc[23:0];
+                end
+            end
+            if (exp_calc >= 11'sd255)
+                fp32_mul = {sa ^ sb, 8'hFF, 23'd0};
+            else if (exp_calc <= 11'sd0)
+                fp32_mul = {sa ^ sb, 31'd0};
+            else
+                fp32_mul = {sa ^ sb, exp_calc[7:0], sig[22:0]};
+        end
+    end
+endfunction
+
+// ---------------------------------------------------------------------------
 // fp32 + fp32 -> fp32 (round to nearest even, denormals flushed)
 // ---------------------------------------------------------------------------
 function [31:0] fp32_add;

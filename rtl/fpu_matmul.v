@@ -1,13 +1,16 @@
 // fpu_matmul.v - clean-room Tensix-style matrix engine (FPU).
 //
-// Computes Dst = SrcA x SrcB for TILE x TILE bf16 tiles.
-//   SrcA[i][k] = src_a[i*TILE + k]   (bf16, row-major)
-//   SrcB[k][j] = src_b[k*TILE + j]   (bf16, row-major)
+// Computes Dst = SrcA x SrcB for TILE x TILE tiles.
+//   fp32_in = 0: SrcA/SrcB elements are bf16 in bits [15:0] of each 32-bit word
+//   fp32_in = 1: SrcA/SrcB elements are native fp32 (full 32-bit words)
+//   SrcA[i][k] = src_a[i*TILE + k]   (row-major)
+//   SrcB[k][j] = src_b[k*TILE + j]   (row-major)
 //   Dst[i][j]  = sum_k SrcA[i][k] * SrcB[k][j]   (fp32, row-major)
 //
-// LANES bf16 products are formed per cycle (LANES must divide TILE).
-// Products are exact in fp32 (bf16 x bf16 fits), then accumulated in fp32
-// order k = 0,1,2,...  One output element is written when its k loop ends.
+// LANES products are formed per cycle (LANES must divide TILE).
+// bf16 x bf16 is exact in fp32; fp32 x fp32 is rounded to nearest even.
+// Products are accumulated in fp32 order k = 0,1,2,...  One output element
+// is written when its k loop ends.
 // Latency: TILE*TILE*(TILE/LANES) cycles.
 //
 // SrcA/SrcB/Dst read ports are combinational (the tile holds them in flops);
@@ -21,14 +24,15 @@ module fpu_matmul #(
     input  wire                     clk,
     input  wire                     rst,
     input  wire                     start,
+    input  wire                     fp32_in,
     output reg                      busy,
     output reg                      done,
-    // SrcA read ports
+    // SrcA read ports (32-bit words: fp32 or bf16 in bits [15:0])
     output wire [LANES*SRC_AW-1:0]  sa_idx,
-    input  wire [LANES*16-1:0]      sa_rdata,
-    // SrcB read ports
+    input  wire [LANES*32-1:0]      sa_rdata,
+    // SrcB read ports (32-bit words: fp32 or bf16 in bits [15:0])
     output wire [LANES*SRC_AW-1:0]  sb_idx,
-    input  wire [LANES*16-1:0]      sb_rdata,
+    input  wire [LANES*32-1:0]      sb_rdata,
     // Dst write port
     output reg                      dst_we,
     output reg  [DST_AW-1:0]        dst_widx,
@@ -54,7 +58,9 @@ module fpu_matmul #(
             assign sa_idx[gl*SRC_AW +: SRC_AW] = lane_valid ? (i * TILE + kl) : {SRC_AW{1'b0}};
             assign sb_idx[gl*SRC_AW +: SRC_AW] = lane_valid ? (kl * TILE + j) : {SRC_AW{1'b0}};
             assign prod[gl*32 +: 32] = lane_valid
-                ? bf16_mul_fp32(sa_rdata[gl*16 +: 16], sb_rdata[gl*16 +: 16])
+                ? (fp32_in
+                   ? fp32_mul(sa_rdata[gl*32 +: 32], sb_rdata[gl*32 +: 32])
+                   : bf16_mul_fp32(sa_rdata[gl*32 +: 16], sb_rdata[gl*32 +: 16]))
                 : 32'd0;
         end
         assign sum_chain[0] = acc;

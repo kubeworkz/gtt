@@ -74,6 +74,15 @@ class Asm:
     def and_(self, rd, rs1, rs2):
         self._r(0x00, rs2, rs1, 7, rd)
 
+    def mul(self, rd, rs1, rs2):
+        self._r(0x01, rs2, rs1, 0, rd)
+
+    def div(self, rd, rs1, rs2):
+        self._r(0x01, rs2, rs1, 4, rd)
+
+    def rem(self, rd, rs1, rs2):
+        self._r(0x01, rs2, rs1, 6, rd)
+
     def lw(self, rd, off, rs1):
         self._i(off, rs1, 2, rd, 0x03)
 

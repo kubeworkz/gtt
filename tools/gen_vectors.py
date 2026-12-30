@@ -3,6 +3,7 @@
 
 Outputs (under sim/vectors/):
   fpu_a.hex, fpu_b.hex, fpu_c.hex   - TILE=4 bf16 matmul (c is fp32)
+  fpu32_a.hex, fpu32_b.hex, fpu32_c.hex - TILE=4 native fp32 matmul
   sfpu_in.hex, sfpu_exp_<op>.hex    - 16 fp32 inputs and expected outputs
   tile_a.hex, tile_b.hex, tile_c.hex - TILE x TILE bf16 matmul, GELU, bf16 out
 """
@@ -64,6 +65,19 @@ def matmul_seq(a, b, n):
     return c
 
 
+def matmul_seq_fp32(a, b, n):
+    """fp32 sequential accumulation in k order, matching the RTL fp32 path."""
+    c = np.zeros((n, n), dtype=np.float32)
+    for i in range(n):
+        for j in range(n):
+            acc = np.float32(0.0)
+            for k in range(n):
+                p = np.float32(a[i * n + k]) * np.float32(b[k * n + j])
+                acc = np.float32(acc + np.float32(p))
+            c[i, j] = acc
+    return c
+
+
 def gelu(x):
     # exact GELU via erf
     import math
@@ -87,6 +101,16 @@ def main():
     write_hex("fpu_a.hex", a, 4)
     write_hex("fpu_b.hex", b, 4)
     write_hex("fpu_c.hex", [f32_to_u32(v) for v in c.ravel()], 8)
+
+    # ---- Native fp32 FPU test: TILE=4 ----
+    a32 = np.array([np.float32(rng.uniform(-2.0, 2.0)) for _ in range(n * n)],
+                   dtype=np.float32)
+    b32 = np.array([np.float32(rng.uniform(-2.0, 2.0)) for _ in range(n * n)],
+                   dtype=np.float32)
+    c32 = matmul_seq_fp32(a32, b32, n)
+    write_hex("fpu32_a.hex", [f32_to_u32(v) for v in a32], 8)
+    write_hex("fpu32_b.hex", [f32_to_u32(v) for v in b32], 8)
+    write_hex("fpu32_c.hex", [f32_to_u32(v) for v in c32.ravel()], 8)
 
     # ---- SFPU unit test ----
     xs = [0.0, 0.5, -0.5, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 5.0, -5.0,

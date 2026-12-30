@@ -1,20 +1,24 @@
 // tensix_tile.v - clean-room Tensix-style tile (scaled replica, one tile).
 //
 // Blocks:
-//   - 5 x PicoRV32 control cores: BRISC(0), NCRISC(1), TRISC0(2), TRISC1(3), TRISC2(4)
+//   - 5 x PicoRV32 control cores (RV32I + M): BRISC(0), NCRISC(1),
+//     TRISC0(2), TRISC1(3), TRISC2(4); each core has an 8 KiB D-scratch
 //   - 2 x unpacker  (L1 -> SrcA, L1 -> SrcB)
 //   - FPU matrix engine (Dst = SrcA x SrcB, bf16 inputs, fp32 Dst)
 //   - SFPU vector engine (element-wise activations on Dst)
 //   - 4 x packer    (Dst -> L1, bf16 paired)
 //   - L1 scratchpad: 4 banks x sram_1024x32 = 16 KiB, 11-master arbiter
-//   - 2 x 5-port torus XY router (NoC0, NoC1); only NoC0 local port is wired
-//     to the tile control FIFOs (NoC1 local port is idle)
+//   - 2 x 5-port torus XY router (NoC0, NoC1); NoC0 local port is wired to
+//     BRISC (core 0) and NoC1 local port is wired to NCRISC (core 1),
+//     both through the tile control FIFO registers
 //
 // Storage:
 //   MEM_MACRO=0 (default): SrcA, SrcB and Dst are flop arrays.
-//   MEM_MACRO=1: SrcA, SrcB and Dst are SRAM macros (sram_64x16_1w1r and
-//                sram_64x32_1w5r).  This mode requires TILE <= 8,
-//                FPU_LANES = 1 and SFPU_LANES = 1.
+//   MEM_MACRO=1: SrcA, SrcB and Dst are SRAM macros (sram_64x32_1w5r).
+//                This mode requires TILE <= 8, FPU_LANES = 1 and
+//                SFPU_LANES = 1.
+// SrcA/SrcB are 32-bit word files: bf16 in bits [15:0] (unpacker fmt 0..2)
+// or native fp32 (unpacker fmt 3, FPU_CFG bit0 = 1).
 // TILE=32 is the Blackhole tile size; the synthesis configuration uses a
 // smaller TILE to fit the placeholder ASAP5 cell library.
 module tensix_tile #(
@@ -75,7 +79,7 @@ module tensix_tile #(
     wire [2*32-1:0]            u_l1_rdata;
     wire [1:0]                 u_wr_en;
     wire [2*SRC_AW-1:0]        u_wr_idx;
-    wire [2*16-1:0]            u_wr_data;
+    wire [2*32-1:0]            u_wr_data;
 
     // packers
     wire [3:0]                 p_busy, p_done, p_start;
@@ -93,7 +97,13 @@ module tensix_tile #(
     wire [DST_AW-1:0]          fpu_dst_widx;
     wire [31:0]                fpu_dst_wdata;
     wire [FPU_LANES*SRC_AW-1:0] fpu_sa_idx, fpu_sb_idx;
-    wire [FPU_LANES*16-1:0]    fpu_sa_rdata, fpu_sb_rdata;
+    wire [FPU_LANES*32-1:0]    fpu_sa_rdata, fpu_sb_rdata;
+    wire                       fpu_fp32;
+
+    // 128-bit SFPU vector path
+    wire                       vec128_start, vec128_busy, vec128_done;
+    wire [2:0]                 vec128_op;
+    wire [127:0]               vec128_in, vec128_out;
 
     // SFPU
     wire                       sfpu_busy, sfpu_done, sfpu_start;
@@ -103,19 +113,19 @@ module tensix_tile #(
     wire [SFPU_LANES*32-1:0]   sfpu_rdata, sfpu_wdata;
 
     // register files (used when MEM_MACRO=0)
-    reg  [15:0]                src_a [0:NELEMS-1];
-    reg  [15:0]                src_b [0:NELEMS-1];
+    reg  [31:0]                src_a [0:NELEMS-1];
+    reg  [31:0]                src_b [0:NELEMS-1];
     reg  [31:0]                dst   [0:NELEMS-1];
 
     // SRAM macro read data (used when MEM_MACRO=1)
-    wire [15:0]                src_a_m_rd, src_b_m_rd;
+    wire [31:0]                src_a_m_rd, src_b_m_rd;
     wire [5*32-1:0]            dst_m_rd;
 
-    // NoC control bridges
-    wire                       ctrl_rx_valid, ctrl_rx_ready;
-    wire [31:0]                ctrl_rx_data;
-    wire                       ctrl_tx_valid, ctrl_tx_ready;
-    wire [37:0]                ctrl_tx_flit;
+    // NoC control bridges (index 0 = NoC0 to BRISC, index 1 = NoC1 to NCRISC)
+    wire [1:0]                 ctrl_rx_valid, ctrl_rx_ready;
+    wire [2*32-1:0]            ctrl_rx_data;
+    wire [1:0]                 ctrl_tx_valid, ctrl_tx_ready;
+    wire [2*38-1:0]            ctrl_tx_flit;
 
     genvar gi, gl, gp, gd;
     integer dl;
@@ -163,7 +173,7 @@ module tensix_tile #(
                 .l1_rvalid(u_rvalid[gi]),
                 .wr_en(u_wr_en[gi]),
                 .wr_idx(u_wr_idx[gi*SRC_AW +: SRC_AW]),
-                .wr_data(u_wr_data[gi*16 +: 16])
+                .wr_data(u_wr_data[gi*32 +: 32])
             );
             assign l1_req[5+gi]   = u_req[gi];
             assign l1_we[5+gi]    = 1'b0;
@@ -215,20 +225,26 @@ module tensix_tile #(
     // --------------------------------------------------- SrcA / SrcB files
     generate
         if (MEM_MACRO) begin : g_src_mem
-            sram_64x16_1w1r u_src_a (
+            sram_64x32_1w5r u_src_a (
                 .clk(clk), .wen(u_wr_en[0]),
-                .waddr(u_wr_idx[0 +: SRC_AW]), .wdata(u_wr_data[0 +: 16]),
-                .raddr(fpu_sa_idx[0 +: SRC_AW]), .rdata(src_a_m_rd)
+                .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[0 +: SRC_AW]}),
+                .wdata(u_wr_data[0 +: 32]),
+                .raddr0({{(6-SRC_AW){1'b0}}, fpu_sa_idx[0 +: SRC_AW]}),
+                .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
+                .rdata0(src_a_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
             );
-            sram_64x16_1w1r u_src_b (
+            sram_64x32_1w5r u_src_b (
                 .clk(clk), .wen(u_wr_en[1]),
-                .waddr(u_wr_idx[SRC_AW +: SRC_AW]), .wdata(u_wr_data[16 +: 16]),
-                .raddr(fpu_sb_idx[0 +: SRC_AW]), .rdata(src_b_m_rd)
+                .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[SRC_AW +: SRC_AW]}),
+                .wdata(u_wr_data[32 +: 32]),
+                .raddr0({{(6-SRC_AW){1'b0}}, fpu_sb_idx[0 +: SRC_AW]}),
+                .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
+                .rdata0(src_b_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
             );
         end else begin : g_src_ff
             always @(posedge clk) begin
-                if (u_wr_en[0]) src_a[u_wr_idx[0 +: SRC_AW]] <= u_wr_data[0 +: 16];
-                if (u_wr_en[1]) src_b[u_wr_idx[SRC_AW +: SRC_AW]] <= u_wr_data[16 +: 16];
+                if (u_wr_en[0]) src_a[u_wr_idx[0 +: SRC_AW]] <= u_wr_data[0 +: 32];
+                if (u_wr_en[1]) src_b[u_wr_idx[SRC_AW +: SRC_AW]] <= u_wr_data[32 +: 32];
             end
         end
     endgenerate
@@ -237,16 +253,16 @@ module tensix_tile #(
         for (gl = 0; gl < FPU_LANES; gl = gl + 1) begin : g_src_rd
             if (MEM_MACRO) begin : g_m
                 if (gl == 0) begin : g0
-                    assign fpu_sa_rdata[15:0] = src_a_m_rd;
-                    assign fpu_sb_rdata[15:0] = src_b_m_rd;
+                    assign fpu_sa_rdata[31:0] = src_a_m_rd;
+                    assign fpu_sb_rdata[31:0] = src_b_m_rd;
                 end else begin : gn
-                    assign fpu_sa_rdata[gl*16 +: 16] = 16'd0;
-                    assign fpu_sb_rdata[gl*16 +: 16] = 16'd0;
+                    assign fpu_sa_rdata[gl*32 +: 32] = 32'd0;
+                    assign fpu_sb_rdata[gl*32 +: 32] = 32'd0;
                 end
             end else begin : g_f
-                assign fpu_sa_rdata[gl*16 +: 16] =
+                assign fpu_sa_rdata[gl*32 +: 32] =
                     src_a[fpu_sa_idx[gl*SRC_AW +: SRC_AW]];
-                assign fpu_sb_rdata[gl*16 +: 16] =
+                assign fpu_sb_rdata[gl*32 +: 32] =
                     src_b[fpu_sb_idx[gl*SRC_AW +: SRC_AW]];
             end
         end
@@ -254,7 +270,7 @@ module tensix_tile #(
 
     // ------------------------------------------------------------- FPU
     fpu_matmul #(.TILE(TILE), .LANES(FPU_LANES), .SRC_AW(SRC_AW), .DST_AW(DST_AW)) u_fpu (
-        .clk(clk), .rst(rst), .start(fpu_start),
+        .clk(clk), .rst(rst), .start(fpu_start), .fp32_in(fpu_fp32),
         .busy(fpu_busy), .done(fpu_done),
         .sa_idx(fpu_sa_idx), .sa_rdata(fpu_sa_rdata),
         .sb_idx(fpu_sb_idx), .sb_rdata(fpu_sb_rdata),
@@ -266,7 +282,9 @@ module tensix_tile #(
         .clk(clk), .rst(rst), .start(sfpu_start), .op(sfpu_op),
         .busy(sfpu_busy), .done(sfpu_done),
         .rbase(sfpu_rbase), .rdata(sfpu_rdata),
-        .we(sfpu_we), .wbase(sfpu_wbase), .wdata(sfpu_wdata)
+        .we(sfpu_we), .wbase(sfpu_wbase), .wdata(sfpu_wdata),
+        .v_start(vec128_start), .v_op(vec128_op), .v_in(vec128_in),
+        .v_out(vec128_out), .v_busy(vec128_busy), .v_done(vec128_done)
     );
 
     generate
@@ -319,6 +337,9 @@ module tensix_tile #(
         .u_base(u_base), .u_cfg(u_cfg), .u_start(u_start),
         .p_base(p_base), .p_cfg(p_cfg), .p_start(p_start),
         .fpu_start(fpu_start), .sfpu_start(sfpu_start), .sfpu_op(sfpu_op),
+        .fpu_fp32(fpu_fp32),
+        .v128_start(vec128_start), .v128_op(vec128_op), .v128_in(vec128_in),
+        .v128_out(vec128_out), .v128_busy(vec128_busy), .v128_done(vec128_done),
         .rx_valid(ctrl_rx_valid), .rx_data(ctrl_rx_data), .rx_ready(ctrl_rx_ready),
         .tx_valid(ctrl_tx_valid), .tx_flit(ctrl_tx_flit), .tx_ready(ctrl_tx_ready)
     );
@@ -327,12 +348,12 @@ module tensix_tile #(
     wire [4:0]             r0_in_valid, r0_out_valid, r0_in_ready, r0_out_ready;
     wire [5*FLIT_W-1:0]    r0_in_flit, r0_out_flit;
 
-    assign r0_in_valid[0]        = ctrl_tx_valid;
-    assign r0_in_flit[0 +: FLIT_W] = ctrl_tx_flit;
-    assign ctrl_tx_ready         = r0_in_ready[0];
-    assign ctrl_rx_valid         = r0_out_valid[0];
-    assign ctrl_rx_data          = r0_out_flit[0 +: 32];
-    assign r0_out_ready[0]       = ctrl_rx_ready;
+    assign r0_in_valid[0]          = ctrl_tx_valid[0];
+    assign r0_in_flit[0 +: FLIT_W] = ctrl_tx_flit[0 +: FLIT_W];
+    assign ctrl_tx_ready[0]        = r0_in_ready[0];
+    assign ctrl_rx_valid[0]        = r0_out_valid[0];
+    assign ctrl_rx_data[0 +: 32]   = r0_out_flit[0 +: 32];
+    assign r0_out_ready[0]         = ctrl_rx_ready[0];
 
     generate
         for (gd = 0; gd < 4; gd = gd + 1) begin : g_noc0
@@ -355,9 +376,12 @@ module tensix_tile #(
     wire [4:0]             r1_in_valid, r1_out_valid, r1_in_ready, r1_out_ready;
     wire [5*FLIT_W-1:0]    r1_in_flit, r1_out_flit;
 
-    assign r1_in_valid[0]  = 1'b0;
-    assign r1_in_flit[0 +: FLIT_W] = {FLIT_W{1'b0}};
-    assign r1_out_ready[0] = 1'b1;
+    assign r1_in_valid[0]          = ctrl_tx_valid[1];
+    assign r1_in_flit[0 +: FLIT_W] = ctrl_tx_flit[FLIT_W +: FLIT_W];
+    assign ctrl_tx_ready[1]        = r1_in_ready[0];
+    assign ctrl_rx_valid[1]        = r1_out_valid[0];
+    assign ctrl_rx_data[32 +: 32]  = r1_out_flit[0 +: 32];
+    assign r1_out_ready[0]         = ctrl_rx_ready[1];
 
     generate
         for (gd = 0; gd < 4; gd = gd + 1) begin : g_noc1

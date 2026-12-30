@@ -4,10 +4,13 @@
 //   TRISC0: unpack A (L1 words 0..31) -> SrcA, unpack B (L1 words 32..63) -> SrcB
 //   TRISC1: FPU Dst = SrcA x SrcB, then SFPU GELU on Dst
 //   TRISC2: 4 packers write Dst (bf16 pairs) to L1 words 64..95
-//   BRISC : sends first 4 result words as a 4-flit NoC0 packet to tile (1,1)
-//   NCRISC: receives 4 flits from NoC0 and stores them at L1 words 3840..3843
-// The testbench injects the RX packet on the NoC0 W port and captures the TX
-// packet on the NoC0 E port.
+//   BRISC : sends first 4 result words as a 4-flit NoC0 packet to tile (1,1),
+//           receives 4 NoC0 flits into L1 words 3840..3843, then runs a
+//           7*6/5 MUL/DIV check through the 8 KiB D-scratch
+//   NCRISC: receives 4 NoC1 flits into L1 words 3844..3847 and sends them
+//           back out on NoC1
+// The testbench injects RX packets on the NoC0 and NoC1 W ports and captures
+// the TX packets on the NoC0 and NoC1 E ports.
 `timescale 1ns/1ps
 module tb_tile;
     localparam TILE = 32;
@@ -26,16 +29,21 @@ module tb_tile;
     wire [3:0]          noc0_out_valid;
     reg  [3:0]          noc0_out_ready;
 
+    reg  [4*FLIT_W-1:0] noc1_in_flit;
+    reg  [3:0]          noc1_in_valid;
+    wire [3:0]          noc1_in_ready;
     wire [4*FLIT_W-1:0] noc1_out_flit;
     wire [3:0]          noc1_out_valid;
-    wire [3:0]          noc1_in_ready;
+    reg  [3:0]          noc1_out_ready;
 
     reg [15:0] va [0:N-1];
     reg [15:0] vb [0:N-1];
     reg [15:0] vc [0:N-1];
     reg [31:0] exp_cw [0:N/2-1];
     reg [31:0] tx_flits [0:3];
+    reg [31:0] tx1_flits [0:3];
     integer tx_cnt;
+    integer tx1_cnt;
     integer i, k, errs, cycles, timeout;
     real got, want, diff;
 
@@ -51,8 +59,8 @@ module tb_tile;
         .noc0_in_flit(noc0_in_flit), .noc0_in_valid(noc0_in_valid),
         .noc0_in_ready(noc0_in_ready),
         .noc1_out_flit(noc1_out_flit), .noc1_out_valid(noc1_out_valid),
-        .noc1_out_ready(4'hF),
-        .noc1_in_flit({4*FLIT_W{1'b0}}), .noc1_in_valid(4'h0),
+        .noc1_out_ready(noc1_out_ready),
+        .noc1_in_flit(noc1_in_flit), .noc1_in_valid(noc1_in_valid),
         .noc1_in_ready(noc1_in_ready)
     );
 
@@ -99,6 +107,15 @@ module tb_tile;
         end
     end
 
+    // ------------------------------------------------------- TX1 capture (E)
+    always @(posedge clk) begin
+        if (!rst && noc1_out_valid[1] && noc1_out_ready[1]) begin
+            if (tx1_cnt < 4)
+                tx1_flits[tx1_cnt] <= noc1_out_flit[1*FLIT_W +: 32];
+            tx1_cnt <= tx1_cnt + 1;
+        end
+    end
+
     // -------------------------------------------------------- RX driver (W)
     reg [3:0] rx_valid_r;
     reg [4*FLIT_W-1:0] rx_flit_r;
@@ -107,12 +124,25 @@ module tb_tile;
         noc0_in_flit  = rx_flit_r;
     end
 
+    // ------------------------------------------------------- RX1 driver (W)
+    reg [3:0] rx1_valid_r;
+    reg [4*FLIT_W-1:0] rx1_flit_r;
+    always @* begin
+        noc1_in_valid = rx1_valid_r;
+        noc1_in_flit  = rx1_flit_r;
+    end
+
     initial begin
         noc0_out_ready = 4'hF;
+        noc1_out_ready = 4'hF;
         rx_valid_r = 4'h0;
         rx_flit_r  = {4*FLIT_W{1'b0}};
+        rx1_valid_r = 4'h0;
+        rx1_flit_r  = {4*FLIT_W{1'b0}};
         tx_cnt = 0;
+        tx1_cnt = 0;
         for (i = 0; i < 4; i = i + 1) tx_flits[i] = 32'd0;
+        for (i = 0; i < 4; i = i + 1) tx1_flits[i] = 32'd0;
 
         $readmemh("firmware/brisc_t32.hex",  dut.g_core[0].u_core.u_imem.mem);
         $readmemh("firmware/ncrisc_t32.hex", dut.g_core[1].u_core.u_imem.mem);
@@ -150,6 +180,23 @@ module tb_tile;
                 while (!noc0_in_ready[3]) @(posedge clk);
             end
             rx_valid_r = 4'b0000;
+        end
+
+        // inject 4-flit packet on NoC1 W port (index 3), dst (0,0)
+        begin : inject1
+            integer f;
+            reg [31:0] pl;
+            for (f = 0; f < 4; f = f + 1) begin
+                pl = 32'h2222_0000 + f;
+                rx1_valid_r = 4'b1000;
+                rx1_flit_r = {4*FLIT_W{1'b0}};
+                rx1_flit_r[3*FLIT_W +: FLIT_W] = {
+                    (f == 0), (f == 3), 2'd0, 2'd0, pl
+                };
+                @(posedge clk);
+                while (!noc1_in_ready[3]) @(posedge clk);
+            end
+            rx1_valid_r = 4'b0000;
         end
 
         // wait for all five role bits in STAGE
@@ -215,7 +262,65 @@ module tb_tile;
                     errs = errs + 1;
                 end
             end
-            if (errs == e1) $display("PASS: NCRISC stored 4 NoC0 flits into L1");
+            if (errs == e1) $display("PASS: BRISC stored 4 NoC0 flits into L1");
+        end
+
+        // 4. NoC1 loop-back: NCRISC stored 4 NoC1 flits at L1 words 3844..3847
+        //    and sent the same 4 words back out on NoC1
+        begin : chk_noc1
+            integer e2;
+            e2 = errs;
+            for (k = 0; k < 4; k = k + 1) begin
+                if (l1_read(3844 + k) !== (32'h2222_0000 + k)) begin
+                    $display("NoC1 RX word %0d: got %h want %h", k,
+                             l1_read(3844 + k), 32'h2222_0000 + k);
+                    errs = errs + 1;
+                end
+                if (tx1_flits[k] !== (32'h2222_0000 + k)) begin
+                    $display("NoC1 TX flit %0d: got %h want %h", k,
+                             tx1_flits[k], 32'h2222_0000 + k);
+                    errs = errs + 1;
+                end
+            end
+            if (errs == e2) $display("PASS: NCRISC looped 4 NoC1 flits through L1");
+        end
+
+        // 5. MUL/DIV and D-scratch self-check stored at L1 words 3848..3849
+        begin : chk_ds
+            integer e3;
+            e3 = errs;
+            if (l1_read(3848) !== 32'd8) begin
+                $display("MUL/DIV result: got %h want 00000008", l1_read(3848));
+                errs = errs + 1;
+            end
+            if (l1_read(3849) !== 32'h5A5A_5A5A) begin
+                $display("D-scratch readback: got %h want 5a5a5a5a", l1_read(3849));
+                errs = errs + 1;
+            end
+            if (errs == e3) $display("PASS: BRISC MUL/DIV and 8 KiB D-scratch readback");
+        end
+
+        // 6. 128-bit SFPU vector path results stored at L1 words 3850..3853
+        begin : chk_vec
+            integer e4;
+            e4 = errs;
+            if (l1_read(3850) !== 32'hBF80_0000) begin
+                $display("VEC128 lane0: got %h want bf800000", l1_read(3850));
+                errs = errs + 1;
+            end
+            if (l1_read(3851) !== 32'h4000_0000) begin
+                $display("VEC128 lane1: got %h want 40000000", l1_read(3851));
+                errs = errs + 1;
+            end
+            if (l1_read(3852) !== 32'hBF00_0000) begin
+                $display("VEC128 lane2: got %h want bf000000", l1_read(3852));
+                errs = errs + 1;
+            end
+            if (l1_read(3853) !== 32'h4080_0000) begin
+                $display("VEC128 lane3: got %h want 40800000", l1_read(3853));
+                errs = errs + 1;
+            end
+            if (errs == e4) $display("PASS: BRISC 128-bit SFPU vector path (NEG, 4 lanes)");
         end
 
         if (errs == 0) $display("PASS: tb_tile all checks passed (%0d cycles after reset)", timeout);

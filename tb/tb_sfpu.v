@@ -15,6 +15,11 @@ module tb_sfpu;
     wire [LANES*32-1:0] wdata;
     reg  [LANES*32-1:0] rdata;
     wire we;
+    reg           v_start = 1'b0;
+    reg  [2:0]    v_op = 3'd0;
+    reg  [127:0]  v_in = 128'd0;
+    wire [127:0]  v_out;
+    wire          v_busy, v_done;
 
     reg [31:0] dst [0:N-1];
     reg [31:0] inp [0:15];
@@ -44,7 +49,9 @@ module tb_sfpu;
 
     sfpu #(.TILE(TILE), .LANES(LANES), .DST_AW(DST_AW)) dut (
         .clk(clk), .rst(rst), .start(start), .op(op), .busy(busy), .done(done),
-        .rbase(rbase), .rdata(rdata), .we(we), .wbase(wbase), .wdata(wdata)
+        .rbase(rbase), .rdata(rdata), .we(we), .wbase(wbase), .wdata(wdata),
+        .v_start(v_start), .v_op(v_op), .v_in(v_in), .v_out(v_out),
+        .v_busy(v_busy), .v_done(v_done)
     );
 
     function real f2r;
@@ -132,6 +139,20 @@ module tb_sfpu;
         @(posedge clk);
         for (o = 0; o < 7; o = o + 1)
             run_op(o[2:0]);
+
+        // 128-bit vector path: NEG on 4 fp32 lanes
+        @(negedge clk);
+        v_in = {32'hC080_0000, 32'h3F00_0000, 32'hC000_0000, 32'h3F80_0000};
+        v_op = 3'd5;
+        v_start = 1'b1;
+        @(negedge clk);
+        v_start = 1'b0;
+        wait (v_done == 1'b1);
+        @(negedge clk);
+        if (v_out !== {32'h4080_0000, 32'hBF00_0000, 32'h4000_0000, 32'hBF80_0000})
+            $display("FAIL: sfpu 128-bit vector path got %032h", v_out);
+        else
+            $display("PASS: sfpu 128-bit vector path NEG (4 lanes)");
         $display("DONE: tb_sfpu");
         $finish;
     end
