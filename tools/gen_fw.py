@@ -38,8 +38,12 @@ def reg_off(base, off):
 def fw_brisc(TILE):
     nelems = TILE * TILE
     c_base = nelems            # word address of output tile C
-    rx_word = 3840             # L1 word address of NoC0 RX landing zone
-    test_word0 = 3848          # MUL/DIV result word
+    l1_aw = 14 if TILE >= 64 else 12
+    rx_word = 8192 if TILE >= 64 else 3840  # NoC0 RX landing zone
+    test_word0 = rx_word + 8   # MUL/DIV result word
+    vec_word = rx_word + 10    # 128-bit SFPU vector results
+    ds_base = 1 << (l1_aw + 2) # D-scratch byte base
+    ds_top = ds_base + 0x1FFC  # D-scratch last word
     a = Asm()
     a.li(10, MMIO)
     a.label("wait_pack")
@@ -83,13 +87,13 @@ def fw_brisc(TILE):
     a.mul(20, 18, 19)
     a.li(21, 5)
     a.div(22, 20, 21)
-    a.li(23, 0x0000_4000)      # D-scratch byte base
+    a.li(23, ds_base)          # D-scratch byte base
     a.sw(22, 0, 23)
     a.lw(24, 0, 23)
     a.li(25, test_word0 * 4)
     a.sw(24, 0, 25)
-    # D-scratch upper bank: word 2047 at byte 0x5FFC
-    a.li(23, 0x0000_5FFC)
+    # D-scratch upper bank: word 2047
+    a.li(23, ds_top)
     a.li(26, 0x5A5A_5A5A)
     a.sw(26, 0, 23)
     a.lw(27, 0, 23)
@@ -115,7 +119,7 @@ def fw_brisc(TILE):
     a.lw(25, 0x94, 10)
     a.lw(26, 0x98, 10)
     a.lw(27, 0x9C, 10)
-    a.li(16, 3850 * 4)
+    a.li(16, vec_word * 4)
     a.sw(24, 0, 16)
     a.sw(25, 4, 16)
     a.sw(26, 8, 16)
@@ -128,7 +132,7 @@ def fw_brisc(TILE):
 
 
 def fw_ncrisc(TILE):
-    rx1_word = 3844            # L1 word address of NoC1 RX landing zone
+    rx1_word = 8196 if TILE >= 64 else 3844  # NoC1 RX landing zone
     a = Asm()
     a.li(10, MMIO)
     a.li(16, rx1_word * 4)

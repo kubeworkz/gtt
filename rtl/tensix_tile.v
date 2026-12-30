@@ -14,13 +14,17 @@
 //
 // Storage:
 //   MEM_MACRO=0 (default): SrcA, SrcB and Dst are flop arrays.
-//   MEM_MACRO=1: SrcA, SrcB and Dst are SRAM macros (sram_64x32_1w5r).
-//                This mode requires TILE <= 8, FPU_LANES = 1 and
-//                SFPU_LANES = 1.
+//   MEM_MACRO=1: SrcA, SrcB and Dst are SRAM macros.
+//     TILE <= 8: sram_64x32_1w5r (requires FPU_LANES = 1, SFPU_LANES = 1).
+//     TILE > 8:  sram_4096x32_nr for SrcA/SrcB (FPU_LANES read ports) and
+//                sram_dst_4096x32 for Dst (SFPU_LANES wide read/write,
+//                4 packer read ports). Use L1_AW=14 with 16 L1 banks for
+//                TILE=64.
 // SrcA/SrcB are 32-bit word files: bf16 in bits [15:0] (unpacker fmt 0..2)
 // or native fp32 (unpacker fmt 3, FPU_CFG bit0 = 1).
 // TILE=32 is the Blackhole tile size; the synthesis configuration uses a
-// smaller TILE to fit the placeholder ASAP5 cell library.
+// smaller TILE to fit the placeholder ASAP5 cell library. A scaled-up
+// TILE=64 configuration is tested in tb_tile64.v.
 module tensix_tile #(
     parameter TILE       = 32,
     parameter FPU_LANES  = 4,
@@ -122,6 +126,9 @@ module tensix_tile #(
     // SRAM macro read data (used when MEM_MACRO=1)
     wire [31:0]                src_a_m_rd, src_b_m_rd;
     wire [5*32-1:0]            dst_m_rd;
+    // wide SRAM macro read data (MEM_MACRO=1 and TILE > 8)
+    wire [FPU_LANES*32-1:0]    src_a_m_wide, src_b_m_wide;
+    wire [SFPU_LANES*32-1:0]   dst_sfpu_wide;
 
     // NoC control bridges (index 0 = NoC0 to BRISC, index 1 = NoC1 to NCRISC)
     wire [1:0]                 ctrl_rx_valid, ctrl_rx_ready;
@@ -227,22 +234,39 @@ module tensix_tile #(
     // --------------------------------------------------- SrcA / SrcB files
     generate
         if (MEM_MACRO) begin : g_src_mem
-            sram_64x32_1w5r u_src_a (
-                .clk(clk), .wen(u_wr_en[0]),
-                .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[0 +: SRC_AW]}),
-                .wdata(u_wr_data[0 +: 32]),
-                .raddr0({{(6-SRC_AW){1'b0}}, fpu_sa_idx[0 +: SRC_AW]}),
-                .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
-                .rdata0(src_a_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
-            );
-            sram_64x32_1w5r u_src_b (
-                .clk(clk), .wen(u_wr_en[1]),
-                .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[SRC_AW +: SRC_AW]}),
-                .wdata(u_wr_data[32 +: 32]),
-                .raddr0({{(6-SRC_AW){1'b0}}, fpu_sb_idx[0 +: SRC_AW]}),
-                .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
-                .rdata0(src_b_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
-            );
+            if (TILE <= 8) begin : g_m64
+                sram_64x32_1w5r u_src_a (
+                    .clk(clk), .wen(u_wr_en[0]),
+                    .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[0 +: SRC_AW]}),
+                    .wdata(u_wr_data[0 +: 32]),
+                    .raddr0({{(6-SRC_AW){1'b0}}, fpu_sa_idx[0 +: SRC_AW]}),
+                    .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
+                    .rdata0(src_a_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
+                );
+                sram_64x32_1w5r u_src_b (
+                    .clk(clk), .wen(u_wr_en[1]),
+                    .waddr({{(6-SRC_AW){1'b0}}, u_wr_idx[SRC_AW +: SRC_AW]}),
+                    .wdata(u_wr_data[32 +: 32]),
+                    .raddr0({{(6-SRC_AW){1'b0}}, fpu_sb_idx[0 +: SRC_AW]}),
+                    .raddr1(6'd0), .raddr2(6'd0), .raddr3(6'd0), .raddr4(6'd0),
+                    .rdata0(src_b_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
+                );
+            end else begin : g_m4096
+                sram_4096x32_nr #(.AW(SRC_AW), .NR(FPU_LANES)) u_src_a (
+                    .clk(clk), .wen(u_wr_en[0]),
+                    .waddr(u_wr_idx[0 +: SRC_AW]),
+                    .wdata(u_wr_data[0 +: 32]),
+                    .raddr(fpu_sa_idx),
+                    .rdata(src_a_m_wide)
+                );
+                sram_4096x32_nr #(.AW(SRC_AW), .NR(FPU_LANES)) u_src_b (
+                    .clk(clk), .wen(u_wr_en[1]),
+                    .waddr(u_wr_idx[SRC_AW +: SRC_AW]),
+                    .wdata(u_wr_data[32 +: 32]),
+                    .raddr(fpu_sb_idx),
+                    .rdata(src_b_m_wide)
+                );
+            end
         end else begin : g_src_ff
             always @(posedge clk) begin
                 if (u_wr_en[0]) src_a[u_wr_idx[0 +: SRC_AW]] <= u_wr_data[0 +: 32];
@@ -254,12 +278,17 @@ module tensix_tile #(
     generate
         for (gl = 0; gl < FPU_LANES; gl = gl + 1) begin : g_src_rd
             if (MEM_MACRO) begin : g_m
-                if (gl == 0) begin : g0
-                    assign fpu_sa_rdata[31:0] = src_a_m_rd;
-                    assign fpu_sb_rdata[31:0] = src_b_m_rd;
-                end else begin : gn
-                    assign fpu_sa_rdata[gl*32 +: 32] = 32'd0;
-                    assign fpu_sb_rdata[gl*32 +: 32] = 32'd0;
+                if (TILE <= 8) begin : g_small
+                    if (gl == 0) begin : g0
+                        assign fpu_sa_rdata[31:0] = src_a_m_rd;
+                        assign fpu_sb_rdata[31:0] = src_b_m_rd;
+                    end else begin : gn
+                        assign fpu_sa_rdata[gl*32 +: 32] = 32'd0;
+                        assign fpu_sb_rdata[gl*32 +: 32] = 32'd0;
+                    end
+                end else begin : g_wide
+                    assign fpu_sa_rdata[gl*32 +: 32] = src_a_m_wide[gl*32 +: 32];
+                    assign fpu_sb_rdata[gl*32 +: 32] = src_b_m_wide[gl*32 +: 32];
                 end
             end else begin : g_f
                 assign fpu_sa_rdata[gl*32 +: 32] =
@@ -292,10 +321,14 @@ module tensix_tile #(
     generate
         for (gl = 0; gl < SFPU_LANES; gl = gl + 1) begin : g_dst_rd
             if (MEM_MACRO) begin : g_m
-                if (gl == 0) begin : g0
-                    assign sfpu_rdata[31:0] = dst_m_rd[4*32 +: 32];
-                end else begin : gn
-                    assign sfpu_rdata[gl*32 +: 32] = 32'd0;
+                if (TILE <= 8) begin : g_small
+                    if (gl == 0) begin : g0
+                        assign sfpu_rdata[31:0] = dst_m_rd[4*32 +: 32];
+                    end else begin : gn
+                        assign sfpu_rdata[gl*32 +: 32] = 32'd0;
+                    end
+                end else begin : g_wide
+                    assign sfpu_rdata[gl*32 +: 32] = dst_sfpu_wide[gl*32 +: 32];
                 end
             end else begin : g_f
                 assign sfpu_rdata[gl*32 +: 32] = dst[sfpu_rbase + gl];
@@ -306,18 +339,36 @@ module tensix_tile #(
     // ---------------------------------------------------------- Dst storage
     generate
         if (MEM_MACRO) begin : g_dst_mem
-            // 1 write port (FPU or SFPU), 4 packer read ports + 1 SFPU read port
-            sram_64x32_1w5r u_dst (
-                .clk(clk),
-                .wen(sfpu_we | fpu_dst_we),
-                .waddr(sfpu_we ? sfpu_wbase : fpu_dst_widx),
-                .wdata(sfpu_we ? sfpu_wdata[31:0] : fpu_dst_wdata),
-                .raddr0(p_rd_idx[0*DST_AW +: DST_AW]), .rdata0(dst_m_rd[0*32 +: 32]),
-                .raddr1(p_rd_idx[1*DST_AW +: DST_AW]), .rdata1(dst_m_rd[1*32 +: 32]),
-                .raddr2(p_rd_idx[2*DST_AW +: DST_AW]), .rdata2(dst_m_rd[2*32 +: 32]),
-                .raddr3(p_rd_idx[3*DST_AW +: DST_AW]), .rdata3(dst_m_rd[3*32 +: 32]),
-                .raddr4(sfpu_rbase), .rdata4(dst_m_rd[4*32 +: 32])
-            );
+            if (TILE <= 8) begin : g_m64
+                // 1 write port (FPU or SFPU), 4 packer read ports + 1 SFPU read port
+                sram_64x32_1w5r u_dst (
+                    .clk(clk),
+                    .wen(sfpu_we | fpu_dst_we),
+                    .waddr(sfpu_we ? sfpu_wbase : fpu_dst_widx),
+                    .wdata(sfpu_we ? sfpu_wdata[31:0] : fpu_dst_wdata),
+                    .raddr0(p_rd_idx[0*DST_AW +: DST_AW]), .rdata0(dst_m_rd[0*32 +: 32]),
+                    .raddr1(p_rd_idx[1*DST_AW +: DST_AW]), .rdata1(dst_m_rd[1*32 +: 32]),
+                    .raddr2(p_rd_idx[2*DST_AW +: DST_AW]), .rdata2(dst_m_rd[2*32 +: 32]),
+                    .raddr3(p_rd_idx[3*DST_AW +: DST_AW]), .rdata3(dst_m_rd[3*32 +: 32]),
+                    .raddr4(sfpu_rbase), .rdata4(dst_m_rd[4*32 +: 32])
+                );
+            end else begin : g_m4096
+                sram_dst_4096x32 #(.AW(DST_AW), .LANES(SFPU_LANES)) u_dst (
+                    .clk(clk),
+                    .fpu_we(fpu_dst_we && !sfpu_we),
+                    .fpu_widx(fpu_dst_widx),
+                    .fpu_wdata(fpu_dst_wdata),
+                    .sfpu_we(sfpu_we),
+                    .sfpu_wbase(sfpu_wbase),
+                    .sfpu_wdata(sfpu_wdata),
+                    .raddr0(p_rd_idx[0*DST_AW +: DST_AW]), .rdata0(dst_m_rd[0*32 +: 32]),
+                    .raddr1(p_rd_idx[1*DST_AW +: DST_AW]), .rdata1(dst_m_rd[1*32 +: 32]),
+                    .raddr2(p_rd_idx[2*DST_AW +: DST_AW]), .rdata2(dst_m_rd[2*32 +: 32]),
+                    .raddr3(p_rd_idx[3*DST_AW +: DST_AW]), .rdata3(dst_m_rd[3*32 +: 32]),
+                    .sfpu_rbase(sfpu_rbase),
+                    .sfpu_rdata(dst_sfpu_wide)
+                );
+            end
         end else begin : g_dst_ff
             always @(posedge clk) begin
                 if (sfpu_we) begin

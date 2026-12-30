@@ -6,6 +6,7 @@ Outputs (under sim/vectors/):
   fpu32_a.hex, fpu32_b.hex, fpu32_c.hex - TILE=4 native fp32 matmul
   sfpu_in.hex, sfpu_exp_<op>.hex    - 16 fp32 inputs and expected outputs
   tile_a.hex, tile_b.hex, tile_c.hex - TILE x TILE bf16 matmul, GELU, bf16 out
+  tile32_*.hex, tile64_*.hex - same for TILE=32 and the scaled TILE=64 tile
 """
 import os
 import struct
@@ -150,6 +151,17 @@ def main():
     write_hex("tile32_a.hex", a, 4)
     write_hex("tile32_b.hex", b, 4)
     write_hex("tile32_c.hex", cg, 4)
+
+    # ---- Scaled-up tile test: TILE=64 ----
+    n = 64
+    a = [rand_bf16(rng, -1.0, 1.0) for _ in range(n * n)]
+    b = [rand_bf16(rng, -1.0, 1.0) for _ in range(n * n)]
+    c = matmul_seq(a, b, n)
+    g = np.array([np.float32(gelu(float(v))) for v in c.ravel()], dtype=np.float32)
+    cg = [f32_to_bf16(v) for v in g]
+    write_hex("tile64_a.hex", a, 4)
+    write_hex("tile64_b.hex", b, 4)
+    write_hex("tile64_c.hex", cg, 4)
     print(f"wrote vectors to {os.path.normpath(OUT)}")
 
 

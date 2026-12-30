@@ -36,7 +36,8 @@ The ASAP5 PDK is a research/benchmarking PDK and cannot be fabricated.
 Parameters on `tensix_tile`: `TILE` (rows = cols, default 32 = Blackhole
 tile size), `FPU_LANES` (dot-product lanes per cycle, default 4),
 `SFPU_LANES` (SIMD lanes per beat, default 32), `TILE_X`, `TILE_Y`
-(router coordinates), `L1_AW` (12), `BANK_AW` (10).
+(router coordinates), `L1_AW` (12), `BANK_AW` (10), `XW`/`YW` (NoC
+coordinate width, default 4).
 
 The matrix engine has native fp32 input support: `FPU_CFG` bit0 selects
 bf16 or fp32 SrcA/SrcB words, and unpacker format 3 loads one fp32 element
@@ -44,16 +45,28 @@ per L1 word. The SFPU has the wide element-wise path on Dst and a separate
 128-bit vector path (4 x fp32 lanes) with its own `VEC128_*` registers.
 
 With `MEM_MACRO=1`, SrcA, SrcB and Dst each use one `sram_64x32_1w5r`
-macro (32-bit words).
+macro (32-bit words) for TILE <= 8. For TILE > 8 (the scaled-up TILE=64
+configuration) SrcA and SrcB each use one `sram_4096x32_nr` macro with
+`FPU_LANES` read ports, and Dst uses one `sram_dst_4096x32` macro with a
+wide SFPU read/write port and 4 packer read ports.
 
 The real Blackhole tile has 1536 KiB of L1. Here L1 is scaled down to 16 KiB
-and split into four single-port SRAM macro banks (`sram_1024x32`). Each core
+(4 banks of `sram_1024x32`) for TILE=8/32, or 64 KiB (16 banks of
+`sram_1024x32`, `L1_AW=14`) for the scaled TILE=64 tile. Each core
 has its own 2 KiB instruction SRAM macro (`sram_512x32`) and an 8 KiB
-D-scratch memory at byte addresses `0x0000_4000..0x0000_5FFF` (two banks of
-`sram_1024x32`). The PicoRV32 cores have the M extension enabled (multiply and
-divide). These macro types are black boxes for synthesis and have behavioural
-models for simulation. BRISC is wired to the NoC0 local port and NCRISC is
-wired to the NoC1 local port through separate MMIO FIFO register banks.
+D-scratch memory starting just above L1: byte addresses
+`0x0000_4000..0x0000_5FFF` for `L1_AW=12` (two banks of `sram_1024x32`),
+and `0x0001_0000..0x0001_1FFF` for `L1_AW=14`. The PicoRV32 cores have the
+M extension enabled (multiply and divide). These macro types are black
+boxes for synthesis and have behavioural models for simulation. BRISC is
+wired to the NoC0 local port and NCRISC is wired to the NoC1 local port
+through separate MMIO FIFO register banks.
+
+The scaled-up TILE=64 configuration (`tb_tile64.v`) uses `TILE=64`,
+`FPU_LANES=16`, `SFPU_LANES=64`, `MEM_MACRO=1`, `L1_AW=14`, `BANK_AW=10`:
+4096-element matrices, 64 KiB L1, SRAM-backed SrcA/SrcB/Dst, and L1
+landing zones at words 8192..8205 (A at 0..2047, B at 2048..4095, C at
+4096..6143).
 
 ## Chip-level grid (`rtl/chip_top.v`)
 
@@ -117,7 +130,7 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
 | `rtl/tile_ctrl.v` | control register map, done flags, NoC0 and NoC1 FIFOs |
 | `rtl/noc_router.v` | 5-port torus XY packet router |
 | `rtl/include/bf16_fp32.vh` | bf16/fp32/fixed-point functions |
-| `rtl/macros/` | behavioural SRAM macro models |
+| `rtl/macros/` | behavioural SRAM macro models (including 4096-word Src and Dst macros for TILE=64) |
 | `third_party/picorv32/` | PicoRV32 core (upstream, ISC licence) |
 | `tools/rv32as.py`, `tools/gen_fw.py` | small RV32I assembler + firmware |
 | `tools/gen_vectors.py` | reference vectors (numpy) for the testbenches |
@@ -138,7 +151,8 @@ bash tools/run_tests.sh
 
 The test script also generates the chip firmware (`firmware/chip_src.hex`,
 `firmware/chip_sink.hex`, `firmware/chip_idle.hex` and the `chip8_*`
-files for the 8x8 cell grid test).
+files for the 8x8 cell grid test) and the TILE=64 tile firmware
+(`firmware/*_t64.hex`).
 
 or run one test manually, for example the full-size tile test:
 
@@ -158,6 +172,7 @@ Testbenches:
 | `tb_sfpu.v` | TILE=8, 8 lanes: RELU, EXP, SQRT, SIN, GELU, NEG, ABS against numpy with tolerances, plus 128-bit vector path NEG |
 | `tb_tile.v` | TILE=8 full tile: 5 firmware cores, L1 preload, unpack, matmul, GELU, pack, NoC0 and NoC1 loop-back, MUL/DIV, D-scratch and 128-bit vector path check |
 | `tb_tile32.v` | TILE=32 full-size tile with 32 SFPU lanes: same flow (1024 outputs checked) |
+| `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
 

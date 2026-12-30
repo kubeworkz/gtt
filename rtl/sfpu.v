@@ -58,7 +58,10 @@ module sfpu #(
     genvar gl;
     generate
         for (gl = 0; gl < LANES; gl = gl + 1) begin : g_lane
-            assign wdata[gl*32 +: 32] = sfpu_lane(op_r, rdata[gl*32 +: 32]);
+            // Gate the lane inputs while idle so the wide lane logic does not
+            // recompute during FPU Dst writes.
+            wire [31:0] lane_in = (state == S_RUN) ? rdata[gl*32 +: 32] : 32'd0;
+            assign wdata[gl*32 +: 32] = sfpu_lane(op_r, lane_in);
         end
     endgenerate
 

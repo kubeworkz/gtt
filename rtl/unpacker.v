@@ -41,10 +41,11 @@ module unpacker #(
     localparam S_WAIT = 2'd2;
     localparam S_EMIT = 2'd3;
 
+    localparam CW = (L1_AW > 12) ? L1_AW : 12;
     reg [1:0]  state;
     reg [1:0]  fmt_r;
-    reg [11:0] cnt;         // word counter
-    reg [11:0] total_words;
+    reg [CW-1:0] cnt;         // word counter
+    reg [CW-1:0] total_words;
     reg [2:0]  epw;         // elements per word
     reg [1:0]  emit_i;
     reg [31:0] word_r;

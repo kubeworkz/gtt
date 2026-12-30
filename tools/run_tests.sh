@@ -7,8 +7,9 @@ mkdir -p build
 python tools/gen_vectors.py
 python tools/gen_fw.py --tile 8 --chip
 python tools/gen_fw.py --tile 32 --suffix _t32
+python tools/gen_fw.py --tile 64 --suffix _t64
 
-RTL="third_party/picorv32/picorv32.v rtl/macros/sram_1024x32.v rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v rtl/macros/sram_64x32_1w5r.v rtl/noc_router.v rtl/l1_arbiter.v rtl/unpacker.v rtl/packer.v rtl/riscv_core.v rtl/fpu_matmul.v rtl/sfpu.v rtl/tile_ctrl.v rtl/tensix_tile.v"
+RTL="third_party/picorv32/picorv32.v rtl/macros/sram_1024x32.v rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v rtl/macros/sram_64x32_1w5r.v rtl/macros/sram_4096x32_nr.v rtl/macros/sram_dst_4096x32.v rtl/noc_router.v rtl/l1_arbiter.v rtl/unpacker.v rtl/packer.v rtl/riscv_core.v rtl/fpu_matmul.v rtl/sfpu.v rtl/tile_ctrl.v rtl/tensix_tile.v"
 
 echo "== tb_gt2n_tile_smoke =="
 iverilog -g2012 -I rtl -o build/tb_gt2n_tile_smoke \
@@ -43,6 +44,10 @@ vvp build/tb_tile_mem | grep -E "PASS|FAIL|L1|TX|RX"
 echo "== tb_tile32 (TILE=32) =="
 iverilog -g2012 -I rtl -o build/tb_tile32 $RTL tb/tb_tile32.v
 vvp build/tb_tile32 | grep -E "PASS|FAIL|L1|TX|RX"
+
+echo "== tb_tile64 (TILE=64, 16 FPU lanes, 64 SFPU lanes, MEM_MACRO=1) =="
+iverilog -g2012 -I rtl -o build/tb_tile64 $RTL tb/tb_tile64.v
+vvp build/tb_tile64 | grep -E "PASS|FAIL|L1|TX|RX"
 
 echo "== tb_chip (2x2 tile chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip $RTL \

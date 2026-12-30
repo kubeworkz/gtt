@@ -10,8 +10,12 @@
 // not used by the firmware). Instruction fetch: 2 cycles per instruction
 // (sync SRAM).
 // PicoRV32 address layout:
-//   0x0000_0000..0x0000_3FFF -> L1 (word address = addr[L1_AW+1:2])
-//   0x0000_4000..0x0000_5FFF -> D-scratch (8 KiB, word index = addr[12:2])
+//   0x0 .. (1<<(L1_AW+2))-1 -> L1 (word address = addr[L1_AW+1:2])
+//     For L1_AW=12: 0x0000_0000..0x0000_3FFF (16 KiB)
+//     For L1_AW=14: 0x0000_0000..0x0000_FFFF (64 KiB)
+//   next 8 KiB above L1 -> D-scratch (word index = addr[12:2])
+//     For L1_AW=12: 0x0000_4000..0x0000_5FFF
+//     For L1_AW=14: 0x0001_0000..0x0001_1FFF
 //   0xFF00_00xx -> control registers
 module riscv_core #(
     parameter IMEM_AW = 9,
@@ -54,10 +58,11 @@ module riscv_core #(
 
     reg  [1:0]  state;
     reg         ds_bank_r;
+    localparam [18:0] DS_PAGE = (1 << (L1_AW + 2 - 13));
     wire        is_ctrl = (mem_addr[31:24] == 8'hFF);
     wire        is_write = |mem_wstrb;
     wire        is_data = mem_valid && !mem_instr;
-    wire        is_ds   = is_data && !is_ctrl && (mem_addr[31:13] == 19'd2);
+    wire        is_ds   = is_data && !is_ctrl && (mem_addr[31:13] == DS_PAGE);
     wire        is_l1   = is_data && !is_ctrl && !is_ds;
 
     // instruction SRAM
