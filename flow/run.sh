@@ -74,6 +74,9 @@ dock() {
         -e CLOCK_PERIOD="$CLOCK_PERIOD" \
         -e UTIL="$UTIL" \
         -e MACRO_PLACE_TCL="${MACRO_PLACE_TCL:-}" \
+        -e EXTRA_LEF="${EXTRA_LEF:-}" \
+        -e EXTRA_LIB="${EXTRA_LIB:-}" \
+        -e STOP_AFTER="${STOP_AFTER:-}" \
         -e DO_CTS="${DO_CTS:-1}" \
         -e DO_FILL="${DO_FILL:-1}" \
         -e FILL_AFTER_ROUTE="${FILL_AFTER_ROUTE:-0}" \
@@ -94,6 +97,23 @@ collect_rtl() {
         if [[ -f third_party/picorv32/picorv32.v ]]; then
             files+=("third_party/picorv32/picorv32.v")
         fi
+    fi
+    if [[ -n "${BLACKBOX_MODULES:-}" ]]; then
+        local -a bbmods=()
+        read -r -a bbmods <<< "$BLACKBOX_MODULES"
+        local keep=()
+        local f m skip
+        for f in "${files[@]}"; do
+            skip=0
+            for m in "${bbmods[@]}"; do
+                [[ -n "$m" && "$f" == "rtl/$m.v" ]] && skip=1
+            done
+            [[ $skip -eq 1 ]] || keep+=("$f")
+        done
+        files=("${keep[@]}")
+        for m in "${bbmods[@]}"; do
+            [[ -n "$m" ]] && files+=("flow/blackbox/$m.v")
+        done
     fi
     if [[ ${#EXTRA_FILES[@]} -gt 0 ]]; then
         files+=("${EXTRA_FILES[@]}")
@@ -126,7 +146,11 @@ run_synth() {
         done
         chp+=" $TOP;"
     fi
-    local read_cmd="read_verilog -sv -DSYNTHESIS ${files[*]} ${bb[*]}"
+    local defs=""
+    for d in ${SYNTH_DEFINES:-}; do
+        defs+=" -D$d"
+    done
+    local read_cmd="read_verilog -sv -DSYNTHESIS$defs ${files[*]} ${bb[*]}"
     local abcopt=""
     if [[ -n "${ABC_SCRIPT:-}" ]]; then
         abcopt="-script \"$ABC_SCRIPT\""
@@ -201,6 +225,14 @@ run_pnr() {
 }
 
 run_gds() {
+    if [[ "${STOP_AFTER:-}" == "placement" ]]; then
+        echo "== GDS merge skipped (STOP_AFTER=placement) =="
+        return 0
+    fi
+    if [[ -n "${EXTRA_LEF:-}" ]]; then
+        echo "ERROR: GDS merge does not support EXTRA_LEF block macros" >&2
+        exit 1
+    fi
     echo "== GDS merge (klayout): $TOP =="
     if [[ ! -s "$ROOT/$OUT_REL/routed.def" ]]; then
         echo "ERROR: $OUT_REL/routed.def not found" >&2

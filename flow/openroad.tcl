@@ -11,6 +11,9 @@
 #   UTIL             target core utilization 0..1 (default 0.40)
 #   ASPECT           core aspect ratio (default 1.0)
 #   MACRO_PLACE_TCL  optional Tcl file sourced after floorplan to place macros
+#   EXTRA_LEF        optional space-separated extra LEF files (experiments)
+#   EXTRA_LIB        optional space-separated extra Liberty files (experiments)
+#   STOP_AFTER       "placement" to stop after detailed placement legalization
 #   DO_CTS           "0" to skip clock tree synthesis (default 1)
 #   DO_FILL          "0" to skip fillers before routing (default 1)
 #   FILL_AFTER_ROUTE "1" to add fillers after detailed route (default 0)
@@ -45,6 +48,7 @@ set fill_after_route [envdef FILL_AFTER_ROUTE "0"]
 set gpl_density [envdef GPL_DENSITY "0.65"]
 set platform_type [envdef PLATFORM_TYPE "asap5"]
 set threads    [envdef THREADS "4"]
+set stop_after [envdef STOP_AFTER ""]
 if {[catch {set_thread_count $threads} msg]} {
     puts "set_thread_count $threads failed ($msg)"
 }
@@ -106,6 +110,16 @@ if {$platform_type eq "asap7"} {
     set filler_cells "FILLx1_ASAP5_65t_R FILLx2_ASAP5_65t_R"
     set route_min M1
     set route_max M6
+}
+
+# Optional extra macro abstracts for experiments (space-separated lists).
+foreach f [envdef EXTRA_LEF ""] {
+    puts "== extra LEF: $f =="
+    read_lef $f
+}
+foreach f [envdef EXTRA_LIB ""] {
+    puts "== extra Liberty: $f =="
+    read_liberty $f
 }
 
 puts "== read design =="
@@ -230,6 +244,11 @@ detailed_placement
 optimize_mirroring
 check_placement -verbose
 report_design_area
+if {$stop_after eq "placement"} {
+    puts "FLOW_STOP_AFTER=placement"
+    write_def $out/placed.def
+    exit 0
+}
 
 if {$platform_type eq "gt2n"} {
     source flow/platforms/gt2n/setRC.tcl

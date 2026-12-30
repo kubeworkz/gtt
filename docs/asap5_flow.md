@@ -70,6 +70,7 @@ flow/run.sh route                        # OpenROAD only, reuses flow/out/synth.
 
 Environment / config: `TOP`, `CHPARAM` (comma separated `NAME=VALUE`),
 `CLOCK_PORT`, `CLOCK_PERIOD`, `UTIL`, `OUT_DIR`, `MACRO_PLACE_TCL`,
+`BLACKBOX_MODULES`, `SYNTH_DEFINES`, `EXTRA_LEF`, `EXTRA_LIB`, `STOP_AFTER`,
 `DO_CTS`, `DO_FILL`, `THREADS`, `SYNTH_OPTS`, `ABC_SCRIPT`, `RTL_GLOB`,
 `IMAGE`.
 
@@ -203,6 +204,65 @@ In a TILE=64 test it finished global placement with final HPWL 13,568,529.66
 um, but legalization still had 778,345 violations after 20 iterations. This
 was only about 5% lower than the interior grid run, so it did not
 meaningfully speed up legalization.
+
+### Reduced-cell TILE=64 black-box experiment
+
+A separate experiment checks whether TILE=64 detailed placement legalization
+finishes when FPU and SFPU are black-box blocks:
+
+- `flow/configs/tile64_bb_mem.env` uses `BLACKBOX_MODULES="fpu_matmul sfpu"`,
+  `SYNTH_DEFINES="BLACKBOX_FPU_SFPU"`, and `EXTRA_LEF` / `EXTRA_LIB` pointing
+  to `flow/blackbox/asap5_block_macros.lef` and
+  `flow/blackbox/asap5_block_tt.lib`.
+- `flow/blackbox/fpu_matmul.v` and `flow/blackbox/sfpu.v` are generated
+  black-box stubs with the TILE=64 port widths. `rtl/tensix_tile.v` uses a
+  single instantiation with no parameter override when `BLACKBOX_FPU_SFPU` is
+  defined.
+- `flow/tools/gen_asap5_block_macros.py` reads the port declarations from
+  `rtl/fpu_matmul.v` and `rtl/sfpu.v`, evaluates their widths for TILE=64, and
+  generates the stubs plus the synthetic block macro LEF/LIB views:
+  `fpu_matmul` 232 x 232 um and `sfpu` 681.2 x 681.2 um. The
+  sizes use ASAP5 synthesis area: `fpu_matmul` (TILE=64, LANES=16) alone
+  synthesized to 101,593 cells and 53,524.67 um^2 (67 s, 570 MB peak). The
+  SFPU area is the full-netlist difference: 593,107.55 - 53,524.67 -
+  75,332.15 = 464,251 um^2. A local SFPU block synthesis was stopped during
+  optimization, so this difference is the SFPU area estimate.
+- `flow/out_tile64_bb/synth.v` has 102,617 cells: 102,581 standard cells
+  (75,332.15 um^2), 1 `fpu_matmul`, 1 `sfpu`, 26 `sram_1024x32`,
+  5 `sram_512x32`, 2 `sram_4096x32_nr` and 1 `sram_dst_4096x32`. This is
+  10.6x fewer cells than the full netlist's 1,090,534 cells.
+- `flow/macro_place/tile64_bb.tcl` places `sfpu` at the bottom-left corner,
+  `fpu_matmul` at the bottom-right corner, the large SRAM macros at corners
+  and left edge, and the 31 small SRAM macros in one row along the top edge.
+  The config sets `MACRO_PLACE_TCL` to this script.
+- Run placement-only from a fresh checkout with:
+
+```bash
+STOP_AFTER=placement CFG=flow/configs/tile64_bb_mem.env bash flow/run.sh pnr
+```
+
+  `pnr` synthesizes the black-box netlist first, then places it and writes
+  `placed.def`. After a separate `flow/run.sh synth` you can use `route`
+  instead of `pnr` to reuse `flow/out_tile64_bb/synth.v`.
+
+Observed result: global placement finished and detailed placement legalization
+finished. The negotiation legalizer ran 1,399 iterations (runtime 977.34 s)
+and hit the 1,000-iteration phase-2 limit with 253 violations in 115 illegal
+cells. Diamond recovery then recovered all 115/115 stuck cells.
+`check_placement -verbose` reported no problems, and
+`flow/out_tile64_bb/placed.def` was written. Legalized HPWL was
+11,004,439.1 um (4% above the 10,589,547.9 um pre-legalization HPWL). CTS,
+global route, detailed route, and GDS merge were not run, so this experiment
+has no `routed.def` or `final.gds` yet. `flow/tools/def2gds.py` was not changed
+for the block macros, so this experiment is placement-only and full GDS merge
+for it is not supported. `flow/run.sh` fails fast when `EXTRA_LEF` is set and
+GDS merge starts, so it cannot write a GDS without the block macro shapes. The
+`STOP_AFTER=placement` run skips the GDS merge and still works. Run
+`bash flow/test_gds_extra_lef_guard.sh` to check the guard with a fake docker;
+it confirms that `def2gds.py` never starts. The default `tile64_mem.env` and
+`openroad.tcl` auto macro placement are unchanged. The block macro views are
+synthetic placeholder estimates and are not valid for sign-off, tape-out, or
+fabrication.
 
 Small physical-topology smoke tests place and route the macros:
 

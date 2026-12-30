@@ -317,7 +317,16 @@ module tensix_tile #(
     endgenerate
 
     // ------------------------------------------------------------- FPU
-    fpu_matmul #(.TILE(TILE), .LANES(FPU_LANES), .SRC_AW(SRC_AW), .DST_AW(DST_AW)) u_fpu (
+    // Reduced-cell TILE=64 experiment: BLACKBOX_FPU_SFPU selects generated
+    // fixed-width stubs and drops the parameter override.
+`ifdef BLACKBOX_FPU_SFPU
+`define FPU_INST_PARAMS
+`define SFPU_INST_PARAMS
+`else
+`define FPU_INST_PARAMS #(.TILE(TILE), .LANES(FPU_LANES), .SRC_AW(SRC_AW), .DST_AW(DST_AW))
+`define SFPU_INST_PARAMS #(.TILE(TILE), .LANES(SFPU_LANES), .DST_AW(DST_AW))
+`endif
+    fpu_matmul `FPU_INST_PARAMS u_fpu (
         .clk(clk), .rst(rst), .start(fpu_start), .fp32_in(fpu_fp32),
         .busy(fpu_busy), .done(fpu_done),
         .sa_idx(fpu_sa_idx), .sa_rdata(fpu_sa_rdata),
@@ -326,7 +335,7 @@ module tensix_tile #(
     );
 
     // ------------------------------------------------------------- SFPU
-    sfpu #(.TILE(TILE), .LANES(SFPU_LANES), .DST_AW(DST_AW)) u_sfpu (
+    sfpu `SFPU_INST_PARAMS u_sfpu (
         .clk(clk), .rst(rst), .start(sfpu_start), .op(sfpu_op),
         .busy(sfpu_busy), .done(sfpu_done),
         .rbase(sfpu_rbase), .rdata(sfpu_rdata),
@@ -334,6 +343,8 @@ module tensix_tile #(
         .v_start(vec128_start), .v_op(vec128_op), .v_in(vec128_in),
         .v_out(vec128_out), .v_busy(vec128_busy), .v_done(vec128_done)
     );
+`undef FPU_INST_PARAMS
+`undef SFPU_INST_PARAMS
 
     generate
         for (gl = 0; gl < SFPU_LANES; gl = gl + 1) begin : g_dst_rd
