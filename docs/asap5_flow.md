@@ -191,6 +191,19 @@ In a TILE=64 test it finished global placement with final HPWL 12,159,971.59
 um, but legalization still had 822,113 violations after 20 iterations and
 about 16 minutes. It did not speed up legalization.
 
+A second optional experiment, `flow/macro_place/tile64_edges.tcl`, places the
+three large macros at corners and the 31 small macros along the four core
+edges. Enable it with:
+
+```bash
+CFG=flow/configs/tile64_mem.env MACRO_PLACE_TCL=flow/macro_place/tile64_edges.tcl bash flow/run.sh route
+```
+
+In a TILE=64 test it finished global placement with final HPWL 13,568,529.66
+um, but legalization still had 778,345 violations after 20 iterations. This
+was only about 5% lower than the interior grid run, so it did not
+meaningfully speed up legalization.
+
 Small physical-topology smoke tests place and route the macros:
 
 - `flow/configs/tile64_phys_smoke.env` (ASAP5) and
