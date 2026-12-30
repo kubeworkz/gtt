@@ -71,6 +71,8 @@ EFF_SMALL = 0.40
 SITE_W = 0.042
 ROW_BOUNDARY = 1.008  # 7 x 0.144 um site row height
 MIN_MACRO_W = 3.0
+M4_PITCH = 0.042
+PIN_MARGIN = 0.210
 
 SRAMS = [
     {"name": "sram_1024x32", "depth": 1024, "width": 32, "extra_read_ports": 0,
@@ -88,6 +90,16 @@ SRAMS = [
      "outs": [("rdata0", 32), ("rdata1", 32), ("rdata2", 32),
               ("rdata3", 32), ("rdata4", 32)],
      "read": "comb"},
+    {"name": "sram_4096x32_nr", "depth": 4096, "width": 32, "extra_read_ports": 16,
+     "ins": [("clk", 1), ("wen", 1), ("waddr", 12), ("wdata", 32), ("raddr", 192)],
+     "outs": [("rdata", 512)], "read": "comb"},
+    {"name": "sram_dst_4096x32", "depth": 4096, "width": 32, "extra_read_ports": 5,
+     "ins": [("clk", 1), ("fpu_we", 1), ("fpu_widx", 12), ("fpu_wdata", 32),
+             ("sfpu_we", 1), ("sfpu_wbase", 12), ("sfpu_wdata", 2048),
+             ("raddr0", 12), ("raddr1", 12), ("raddr2", 12), ("raddr3", 12),
+             ("sfpu_rbase", 12)],
+     "outs": [("rdata0", 32), ("rdata1", 32), ("rdata2", 32), ("rdata3", 32),
+              ("sfpu_rdata", 2048)], "read": "comb"},
 ]
 
 
@@ -118,6 +130,22 @@ def model_macro(m):
     if n_bound % 2 == 0:
         n_bound += 1
     sy = n_bound * ROW_BOUNDARY
+    # Make sure the left and right edges have enough M4 pin tracks for all
+    # bus bits. If needed, make the macro taller and keep the same area.
+    nin = sum(bits for _, bits in m["ins"])
+    nout = sum(bits for _, bits in m["outs"])
+    ky0 = int(math.ceil(PIN_MARGIN / M4_PITCH))
+    need = max(nin, nout)
+    # Use every second M4 track so the default via pad fits between pins.
+    min_h = (ky0 + 2 * (need - 1)) * M4_PITCH + PIN_MARGIN
+    if sy < min_h:
+        sy = min_h
+        n_bound = int(math.ceil(sy / ROW_BOUNDARY - 1e-9))
+        if n_bound % 2 == 0:
+            n_bound += 1
+        sy = n_bound * ROW_BOUNDARY
+        sx = max(math.ceil((area / sy) / SITE_W - 1e-9) * SITE_W,
+                 MIN_MACRO_W)
     m["size"] = (sx, sy)
 
     # Timing in ps. Distributed RC Elmore: 0.5 * R * C * n^2.
@@ -273,11 +301,9 @@ def flat_pins(m):
     return pins
 
 
-M4_PITCH = 0.042
 PIN_LEN = 0.042
 M4_PIN_HEIGHT = 0.021
 M4_PIN_HALF = M4_PIN_HEIGHT / 2.0
-PIN_MARGIN = 0.210
 
 
 def spread_tracks(k0, k1, n):
@@ -385,13 +411,16 @@ def gen_lib():
                                "      capacitance : %.6f;\n"
                                "      max_transition : 200.0;\n    }" % CLK_CAP_PF)
                 else:
-                    setup = in_constraints(m) if not async_read or nm == "wen" else ""
+                    setup = in_constraints(m) if (not async_read or nm in (
+                        "wen", "fpu_we", "sfpu_we")) else ""
                     out.append(f"""    pin ({nm}) {{
       direction : input;
       capacitance : {PIN_CAP_PF:.6f};
       max_transition : 200.0;""" + setup + "\n    }")
             else:
-                setup = in_constraints(m) if (not async_read or nm in ("waddr", "wdata")) else ""
+                setup = in_constraints(m) if (not async_read or nm in (
+                    "waddr", "wdata", "fpu_widx", "fpu_wdata",
+                    "sfpu_wbase", "sfpu_wdata")) else ""
                 out.append(f"""    bus ({nm}) {{
       bus_type : bus{bits};
       direction : input;
@@ -399,8 +428,12 @@ def gen_lib():
       max_transition : 200.0;""" + setup + "\n    }")
         for nm, bits in m["outs"]:
             if async_read:
-                suffix = nm.replace("rdata", "")
-                rel = "raddr" + suffix
+                if nm == "sfpu_rdata":
+                    rel = "sfpu_rbase"
+                elif nm.startswith("rdata"):
+                    rel = "raddr" + nm[len("rdata"):]
+                else:
+                    rel = "raddr" + nm.replace("rdata", "")
                 tb = out_timing(m, rel, "combinational")
             else:
                 tb = out_timing(m, "clk", "rising_edge")

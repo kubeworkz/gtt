@@ -60,6 +60,10 @@ Runs inside Docker (`openroad/orfs:latest`, which has Yosys and OpenROAD).
 flow/run.sh demo                         # smoke test (demo with both SRAM macros)
 flow/run.sh synth                        # Yosys synthesis of TOP (default tensix_tile)
 CFG=flow/configs/tile8_mem.env flow/run.sh synth # full 5-core reduced tile synth
+CFG=flow/configs/tile64_mem.env flow/run.sh synth # scaled TILE=64 tile synth (ASAP5)
+CFG=flow/configs/gt2n_tile64_mem.env flow/run.sh synth # scaled TILE=64 tile synth (GT2N)
+CFG=flow/configs/tile64_phys_smoke.env flow/run.sh pnr # TILE=64 macro smoke route + GDS (ASAP5)
+CFG=flow/configs/gt2n_tile64_phys_smoke.env flow/run.sh pnr # TILE=64 macro smoke route + GDS (GT2N)
 CFG=flow/configs/tile8_phys_smoke.env flow/run.sh pnr # small physical-topology route + GDS
 flow/run.sh route                        # OpenROAD only, reuses flow/out/synth.v
 ```
@@ -103,6 +107,66 @@ The SFPU lane (`rtl/include/bf16_fp32.vh`, `sfpu_lane`) uses a compact
 fixed-point implementation with piecewise-linear tables (EXP 8 segments,
 SIN quarter-wave 8 segments, SQRT 16 segments, GELU 12 segments), 32-bit
 Q16.16 conversions and 32-bit datapaths (no 64-bit shifters).
+
+## 4a. Scaled TILE=64 configurations (ASAP5 and GT2N)
+
+Two configurations synthesize the scaled-up 5-core `tensix_tile`:
+
+- `flow/configs/tile64_mem.env` (ASAP5, `OUT_DIR=flow/out_tile64`).
+- `flow/configs/gt2n_tile64_mem.env` (GT2N, `OUT_DIR=flow/out_gt2n_tile64`).
+  All 2 nm GT2N data is estimated predictive data, not foundry data, and
+  is not valid for sign-off, tape-out, or fabrication.
+
+Both use `CHPARAM="TILE=64,FPU_LANES=16,SFPU_LANES=64,L1_AW=14,BANK_AW=10,MEM_MACRO=1"`,
+matching `tb/tb_tile64.v`. SrcA and SrcB each instantiate one
+`sram_4096x32_nr` macro (`AW=12`, `NR=16` read ports), and Dst instantiates
+one `sram_dst_4096x32` macro (`AW=12`, `LANES=64`). L1 uses 16 x
+`sram_1024x32` banks (64 KiB).
+
+The two 4096-word macro models have `SYNTHESIS` black-box stubs. The stubs
+use the TILE=64 port widths (AW=12, NR=16 and AW=12, LANES=64), and the
+`SYNTHESIS` generate branches in `tensix_tile.v` instantiate the macros
+without parameter overrides so the Yosys netlist stays readable by
+OpenROAD. Yosys hierarchy check with the TILE=64 parameters links 2 x
+`sram_4096x32_nr` and 1 x `sram_dst_4096x32` as black-box instances, plus
+26 x `sram_1024x32` and 5 x `sram_512x32`.
+
+Estimated macro LEF, Liberty and GDS views for both macros now exist in
+both platforms:
+
+- ASAP5 (`pdk/asap5_platform`): `sram_4096x32_nr` is 96 x 96 um and
+  `sram_dst_4096x32` is 150 x 150 um with M3 signal pins aligned to routing
+  tracks. `pdk/asap5_platform/gds/asap5_sram_macros.gds` holds the matching
+  estimated macro GDS view (built by `flow/tools/gen_asap5_macros_gds.py`).
+- GT2N (`pdk/gt2n_platform`): the views are estimated predictive 2 nm data,
+  not foundry data and not valid for sign-off, tape-out, or fabrication.
+  `sram_4096x32_nr` is 256.788 x 85.680 um and `sram_dst_4096x32` is
+  50.190 x 184.464 um. M4 signal pins use every second track so the default
+  via pad fits between pins. The macro files were regenerated with
+  `flow/tools/gen_gt2n_macros.py` and `MANIFEST.sha256` was updated.
+
+A full ASAP5 `tile64_mem.env` synthesis was started but did not finish in
+about 9 minutes (stopped in the `TECHMAP` pass at about 3.3 GiB memory), so
+there is no full tensix_tile TILE=64 synthesis netlist result yet.
+
+Small physical-topology smoke tests place and route the macros:
+
+- `flow/configs/tile64_phys_smoke.env` (ASAP5) and
+  `flow/configs/gt2n_tile64_phys_smoke.env` (GT2N) use
+  `flow/phys_top/tile64_phys_smoke.v`. This is a small top with 2 x
+  `sram_4096x32_nr` and 1 x `sram_dst_4096x32`, clock and write-enable
+  connections and one output bit per macro. It is not the full tile
+  netlist.
+- ASAP5 smoke run: all 3 macros placed (150 x 150 at 4,4; 96 x 96 at
+  158,4; 96 x 96 at 258,4), detailed route finished with 0 violations
+  (`FLOW_DETAILED_ROUTE=1`), and `flow/out_tile64_phys_smoke/final.gds`
+  was written with one top cell.
+- GT2N smoke run: all 3 macros placed (50.190 x 184.464 at 4.032,4.032;
+  256.788 x 85.680 at 56.238,4.032; 256.788 x 85.680 at 4.032,190.512),
+  detailed route finished with 0 violations (`FLOW_DETAILED_ROUTE=1`),
+  and `flow/out_gt2n_tile64_phys_smoke/final.gds` was written with one top
+  cell. The GT2N BPR check passed: 3 macro instances, 6 rails (3 vdd,
+  3 vss), 2272 top-level BPR shapes, 0 vdd/vss shorting shapes.
 
 ## 5. Small physical-topology configuration (`flow/configs/tile8_phys_smoke.env`)
 
@@ -369,6 +433,8 @@ cell. It is run inside the Docker image with
 | `CFG=flow/configs/gt2n_exp12macro.env flow/run.sh pnr` | exit 0. Separate 2 nm GT2N 12-macro experiment (not the larger tile target) with 12 earlier-placeholder SRAM macros (full tile macro mix) and 978 standard cells including 99 flip-flops: synthesis standard-cell area 46.346 um^2; detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations, 10,706 vias, 15,694 um wire); `flow/out_gt2n_tile_large/final.gds` written (one top cell `gt2n_tile_large`, 30 cells, 54.5175 x 54.5175 um; 840 endcaps, 3,315 tapcells, 304,371 fillers; 6 BPR bridge strips). BPR check PASS (12 macros, 24 rails, 427 top BPR shapes, 0 shorting shapes). PR #34 DRC: 1,221 `SDCON.2` hits, no other rules, no macro hits. |
 | Full tile PnR (`tile8_mem.env` through OpenROAD detailed route/GDS) | **Not completed.** The 84,860-cell netlist is too large for detailed placement/routing in reasonable time on this host. The full-tile macro floorplan is defined in the config; routing and GDS are verified with the clearly labeled physical-topology smoke configuration above. |
 | Larger GT2N tile target: full 5-core GT2N tile attempt (`gt2n_tile8_mem.env`) | **Not completed.** The larger GT2N tile target is the full 5-core tile. Synthesis produced 128,861 cells and 12 macros; PnR was stopped during detailed route at 40% with 13,774 violations and about 4.1 GB container memory. No final GDS, BPR check, or PR #34 DRC result for the full tile. |
+| `CFG=flow/configs/tile64_phys_smoke.env flow/run.sh pnr` | exit 0. Small ASAP5 TILE=64 macro smoke top (2 x `sram_4096x32_nr`, 1 x `sram_dst_4096x32`): all 3 macros placed, detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations), `flow/out_tile64_phys_smoke/final.gds` written with one top cell. |
+| `CFG=flow/configs/gt2n_tile64_phys_smoke.env flow/run.sh pnr` | exit 0. Small GT2N estimated predictive TILE=64 macro smoke top (2 x `sram_4096x32_nr`, 1 x `sram_dst_4096x32`): all 3 macros placed, detailed route complete (`FLOW_DETAILED_ROUTE=1`, 0 violations), `flow/out_gt2n_tile64_phys_smoke/final.gds` written with one top cell; BPR check PASS (3 macros, 6 rails, 0 shorting shapes). |
 
 ## 8. Synthesis notes
 

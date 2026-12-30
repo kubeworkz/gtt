@@ -252,6 +252,22 @@ module tensix_tile #(
                     .rdata0(src_b_m_rd), .rdata1(), .rdata2(), .rdata3(), .rdata4()
                 );
             end else begin : g_m4096
+`ifdef SYNTHESIS
+                sram_4096x32_nr u_src_a (
+                    .clk(clk), .wen(u_wr_en[0]),
+                    .waddr(u_wr_idx[0 +: SRC_AW]),
+                    .wdata(u_wr_data[0 +: 32]),
+                    .raddr(fpu_sa_idx),
+                    .rdata(src_a_m_wide)
+                );
+                sram_4096x32_nr u_src_b (
+                    .clk(clk), .wen(u_wr_en[1]),
+                    .waddr(u_wr_idx[SRC_AW +: SRC_AW]),
+                    .wdata(u_wr_data[32 +: 32]),
+                    .raddr(fpu_sb_idx),
+                    .rdata(src_b_m_wide)
+                );
+`else
                 sram_4096x32_nr #(.AW(SRC_AW), .NR(FPU_LANES)) u_src_a (
                     .clk(clk), .wen(u_wr_en[0]),
                     .waddr(u_wr_idx[0 +: SRC_AW]),
@@ -266,6 +282,7 @@ module tensix_tile #(
                     .raddr(fpu_sb_idx),
                     .rdata(src_b_m_wide)
                 );
+`endif
             end
         end else begin : g_src_ff
             always @(posedge clk) begin
@@ -353,6 +370,23 @@ module tensix_tile #(
                     .raddr4(sfpu_rbase), .rdata4(dst_m_rd[4*32 +: 32])
                 );
             end else begin : g_m4096
+`ifdef SYNTHESIS
+                sram_dst_4096x32 u_dst (
+                    .clk(clk),
+                    .fpu_we(fpu_dst_we && !sfpu_we),
+                    .fpu_widx(fpu_dst_widx),
+                    .fpu_wdata(fpu_dst_wdata),
+                    .sfpu_we(sfpu_we),
+                    .sfpu_wbase(sfpu_wbase),
+                    .sfpu_wdata(sfpu_wdata),
+                    .raddr0(p_rd_idx[0*DST_AW +: DST_AW]), .rdata0(dst_m_rd[0*32 +: 32]),
+                    .raddr1(p_rd_idx[1*DST_AW +: DST_AW]), .rdata1(dst_m_rd[1*32 +: 32]),
+                    .raddr2(p_rd_idx[2*DST_AW +: DST_AW]), .rdata2(dst_m_rd[2*32 +: 32]),
+                    .raddr3(p_rd_idx[3*DST_AW +: DST_AW]), .rdata3(dst_m_rd[3*32 +: 32]),
+                    .sfpu_rbase(sfpu_rbase),
+                    .sfpu_rdata(dst_sfpu_wide)
+                );
+`else
                 sram_dst_4096x32 #(.AW(DST_AW), .LANES(SFPU_LANES)) u_dst (
                     .clk(clk),
                     .fpu_we(fpu_dst_we && !sfpu_we),
@@ -368,6 +402,7 @@ module tensix_tile #(
                     .sfpu_rbase(sfpu_rbase),
                     .sfpu_rdata(dst_sfpu_wide)
                 );
+`endif
             end
         end else begin : g_dst_ff
             always @(posedge clk) begin

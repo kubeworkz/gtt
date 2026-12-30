@@ -257,9 +257,7 @@ def main():
                 print(f"  BPR bridge ({x0:g},{y0:g})-({x1:g},{y1:g}) dbu")
     else:
         cell_shapes = cell_shape_count(ly, ly.cell("INVx1_ASAP5_65t_R"))
-        macro_shapes = cell_shape_count(ly, ly.cell("sram_64x16_1w1r"))
-        print(f"after DEF: INVx1 shapes: {cell_shapes}; "
-              f"sram_64x16 shapes: {macro_shapes}")
+        print(f"after DEF: INVx1 shapes: {cell_shapes}")
 
         # Attach LEF geometry to the cells created by the DEF read. The LEF
         # reader skips duplicate macro names; the existing cells keep their
@@ -270,12 +268,18 @@ def main():
         ly.read(str(tech_lef), opt2)
 
         cell_shapes = cell_shape_count(ly, ly.cell("INVx1_ASAP5_65t_R"))
-        macro_shapes = cell_shape_count(ly, ly.cell("sram_64x16_1w1r"))
-        macro5_shapes = cell_shape_count(ly, ly.cell("sram_64x32_1w5r"))
+        macro_names = ["sram_1024x32", "sram_512x32", "sram_64x16_1w1r",
+                       "sram_64x32_1w5r", "sram_4096x32_nr",
+                       "sram_dst_4096x32"]
+        macro_counts = {}
+        for mn in macro_names:
+            cell = ly.cell(mn)
+            if cell is not None:
+                macro_counts[mn] = cell_shape_count(ly, cell)
         print(f"after LEF: cells: {sum(1 for _ in ly.each_cell())}; "
-              f"INVx1 shapes: {cell_shapes}; sram_64x16 shapes: {macro_shapes}; "
-              f"sram_64x32_1w5r shapes: {macro5_shapes}")
-        if cell_shapes == 0 or macro_shapes == 0 or macro5_shapes == 0:
+              f"INVx1 shapes: {cell_shapes}; macros: {macro_counts}")
+        if cell_shapes == 0 or not macro_counts or any(
+                v == 0 for v in macro_counts.values()):
             print("ERROR: LEF cell/macro shapes were not attached",
                   file=sys.stderr)
             return 1

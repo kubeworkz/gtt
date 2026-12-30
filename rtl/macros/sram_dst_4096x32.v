@@ -4,9 +4,36 @@
 // consecutive fp32 elements), four asynchronous packer read ports and one
 // wide SFPU read port (LANES consecutive fp32 elements starting at
 // sfpu_rbase).
+// With SYNTHESIS defined it is an empty module: Yosys treats it as a black
+// box and OpenROAD links it to the matching LEF/LIB macro.
+`ifdef SYNTHESIS
 module sram_dst_4096x32 #(
     parameter AW    = 12,
-    parameter LANES = 32
+    parameter LANES = 64
+) (
+    input  wire                    clk,
+    input  wire                    fpu_we,
+    input  wire [AW-1:0]           fpu_widx,
+    input  wire [31:0]             fpu_wdata,
+    input  wire                    sfpu_we,
+    input  wire [AW-1:0]           sfpu_wbase,
+    input  wire [LANES*32-1:0]     sfpu_wdata,
+    input  wire [AW-1:0]           raddr0,
+    input  wire [AW-1:0]           raddr1,
+    input  wire [AW-1:0]           raddr2,
+    input  wire [AW-1:0]           raddr3,
+    output wire [31:0]             rdata0,
+    output wire [31:0]             rdata1,
+    output wire [31:0]             rdata2,
+    output wire [31:0]             rdata3,
+    input  wire [AW-1:0]           sfpu_rbase,
+    output wire [LANES*32-1:0]     sfpu_rdata
+);
+endmodule
+`else
+module sram_dst_4096x32 #(
+    parameter AW    = 12,
+    parameter LANES = 64
 ) (
     input  wire                    clk,
     input  wire                    fpu_we,
@@ -49,3 +76,4 @@ module sram_dst_4096x32 #(
         end
     endgenerate
 endmodule
+`endif

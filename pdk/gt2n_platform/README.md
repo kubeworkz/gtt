@@ -13,7 +13,7 @@ To test a small 2 nm-style physical flow, this folder holds selected GT2N
 standard-cell views copied from the GT2N platform inside the
 `openroad/orfs:latest` Docker image
 (`/OpenROAD-flow-scripts/flow/platforms/gt2n`), plus estimated predictive
-SRAM macro views for the four tile macros. GT2N is a
+SRAM macro views for the six tile macros. GT2N is a
 predictive academic 2 nm GAAFET process with a backside power delivery network
 (BSPDN). It is not a commercial foundry 2 nm process.
 
@@ -29,9 +29,9 @@ tap-cell split. Keep the upstream license and attribution with any copy.
 | `lef/gt2_6t_w31_lvt.lef` | 2 nm predictive GT2N standard-cell LEF for the `w31_lvt` flavor, 72 cells, site `gt2_6t` (0.042 x 0.144 um). |
 | `lib/gt2_6t_w31_lvt_tt_0p7v25c.lib` | 2 nm predictive GT2N Liberty file for `w31_lvt`, TT, 0.7 V, 25 C. |
 | `gds/gt2_6t_std_cells_w31_lvt.gds` | 2 nm predictive GT2N standard-cell GDS for `w31_lvt`, 72 cells. |
-| `macros/lef/gt2n_sram_macros_placeholder.lef` | 2 nm estimated predictive SRAM macro LEF for `sram_1024x32`, `sram_512x32`, `sram_64x16_1w1r` and `sram_64x32_1w5r` (M4 signal pins, BPR power rails, M1/M2/M3 obstructions). |
-| `macros/lib/gt2n_sram_macros_placeholder_tt.lib` | 2 nm estimated predictive SRAM macro Liberty models for those four macros (area and timing from published GT2N-based SRAM inputs, TT, 0.7 V, 25 C; not foundry data). |
-| `gds/gt2n_sram_macros_placeholder.gds` | 2 nm estimated predictive SRAM macro GDS with four macro cells; shapes match the estimated macro LEF. |
+| `macros/lef/gt2n_sram_macros_placeholder.lef` | 2 nm estimated predictive SRAM macro LEF for `sram_1024x32`, `sram_512x32`, `sram_64x16_1w1r`, `sram_64x32_1w5r`, `sram_4096x32_nr` and `sram_dst_4096x32` (M4 signal pins, BPR power rails, M1/M2/M3 obstructions). |
+| `macros/lib/gt2n_sram_macros_placeholder_tt.lib` | 2 nm estimated predictive SRAM macro Liberty models for those six macros (area and timing from published GT2N-based SRAM inputs, TT, 0.7 V, 25 C; not foundry data). |
+| `gds/gt2n_sram_macros_placeholder.gds` | 2 nm estimated predictive SRAM macro GDS with six macro cells; shapes match the estimated macro LEF. |
 | `LICENSE` | Upstream BSD-3-Clause license copied with the GT2N platform files. |
 | `NOTICE_2NM_PLACEHOLDER.txt` | Short label that must stay with this folder (file name kept for existing scripts; text says estimated predictive data). |
 | `MANIFEST.sha256` | SHA-256 checksums of the platform files, including the generated estimated predictive macro views. |
@@ -39,7 +39,7 @@ tap-cell split. Keep the upstream license and attribution with any copy.
 The standard-cell views are a selected single flavor (`w31_lvt`, TT corner)
 of the GT2N platform. They are not the full multi-width/multi-Vt set.
 
-The four SRAM macro views are **estimated predictive 2 nm views** generated
+The six SRAM macro views are **estimated predictive 2 nm views** generated
 by `flow/tools/gen_gt2n_macros.py`. They are not extracted from GT2N, a
 foundry, or an SRAM compiler. Their names and ports match the tile RTL macros
 so the prototype flow can test the tile macros. Their size and timing come
@@ -60,10 +60,12 @@ from made-up numbers or foundry data:
   6T cell, Elmore RC timing, and setup/hold derived from FO4 and access time.
 
 All macro numbers are estimates, not characterized silicon or foundry data.
-The macro files currently on disk are the earlier placeholder versions until
-this generator is rerun. Run `flow/tools/gen_gt2n_macros.py` inside
-`openroad/orfs:latest` to regenerate the views, then run `sha256sum -c MANIFEST.sha256` from this folder after
-updating the macro checksums in `MANIFEST.sha256`.
+The generated macro files on disk include the estimated predictive model
+sizes and timing. The TILE=64 macros `sram_4096x32_nr` (256.788 x 85.680 um)
+and `sram_dst_4096x32` (50.190 x 184.464 um) use M4 pins every second track so
+the default via pad fits between pins. Run `flow/tools/gen_gt2n_macros.py` to
+regenerate the views, then run `sha256sum -c MANIFEST.sha256` from this folder
+after updating the macro checksums in `MANIFEST.sha256`.
 
 The copied upstream view files stay byte-for-byte upstream. `MANIFEST.sha256`
 also covers the generated estimated predictive macro views. This README,
@@ -75,13 +77,14 @@ tech file label the 2 nm data as estimated predictive data, not foundry data.
 The default `flow/run.sh` and the tile configurations still use
 `pdk/asap5_platform`. The separate configuration
 `flow/configs/gt2n_proto.env` uses this folder for a small top
-`gt2n_proto_top` (`flow/phys_top/gt2n_proto_top.v`). The top instantiates the
-four tile SRAM macros (five instances) and a small XOR logic cone:
+`gt2n_proto_top` (`flow/phys_top/gt2n_proto_top.v`). The top instantiates
+four of the six tile SRAM macros (five instances) and a small XOR logic cone:
 
 ```bash
 CFG=flow/configs/gt2n_proto.env flow/run.sh pnr
 CFG=flow/configs/gt2n_tile_smoke.env flow/run.sh pnr
 CFG=flow/configs/gt2n_exp12macro.env flow/run.sh pnr
+CFG=flow/configs/gt2n_tile64_phys_smoke.env flow/run.sh pnr
 ```
 
 The second configuration, `flow/configs/gt2n_tile_smoke.env`, uses
@@ -109,9 +112,10 @@ Each strip joins a fixed macro BPR rail y band (bottom `vss` rail and top
 same row boundary, which use the same net. The KLayout technology file is
 `flow/platforms/gt2n/gt2n_gds.lyt`.
 
-Note: the observed small-run results below were produced with the earlier
-synthetic placeholder macro sizes and timing. Regenerate the macro views with
-the estimated predictive model before you run new PnR, BPR, or DRC checks.
+Note: the macro views on disk are the regenerated six-macro estimated
+predictive views. The small-run results below were produced with the earlier
+macro models and have not been rerun; rerun new PnR, BPR, or DRC checks to get
+updated numbers.
 
 The GT2N OpenROAD branch also sources `flow/platforms/gt2n/global_connect.tcl`,
 `tapcell.tcl`, and `pdn.tcl`. It inserts `gt2_6t_tapbspdn_w31_lvt` tap/endcap
@@ -125,8 +129,8 @@ Observed prototype run: synthesis produced 267 GT2N standard cells (6
 `gt2_6t_xor2_x1_w31_lvt`; standard-cell area 10.911 um^2) plus five macro
 instances. Detailed route finished with 0 violations, 3,363 vias and 4,024 um
 wire. `final.gds` has one top cell `gt2n_proto_top`, 18 cells, 38 layers and
-size 27.06 x 27.06 um. It includes the four macro masters (five instances),
-735 tap/endcap instances and 40,836 filler instances. The GDS merge adds 5
+size 27.06 x 27.06 um. It includes four of the six macro masters (five
+instances), 735 tap/endcap instances and 40,836 filler instances. The GDS merge adds 5
 top-level BPR bridge strips, for 166 top-level BPR shapes total. KLayout
 geometry checks show that all 10 macro BPR rails (top `vdd` and bottom `vss`
 for the 5 macros) overlap a top-level BPR grid shape, with no `vdd`/`vss`
@@ -171,6 +175,13 @@ The larger GT2N tile target is the full 5-core tile configuration
 12 macros, but PnR was stopped during detailed route at 40% with 13,774
 violations and about 4.1 GB container memory. It has no final GDS, BPR
 check, or DRC result.
+
+Observed TILE=64 macro smoke run (`flow/out_gt2n_tile64_phys_smoke`, config
+`flow/configs/gt2n_tile64_phys_smoke.env`): the small `tile64_phys_smoke` top
+with 2 x `sram_4096x32_nr` and 1 x `sram_dst_4096x32` placed all 3 macros,
+finished detailed route with 0 violations (`FLOW_DETAILED_ROUTE=1`), and
+wrote one-top-cell `final.gds`. The BPR check passed with 3 macro instances,
+6 rails (3 vdd, 3 vss), 2272 top-level BPR shapes and 0 shorting shapes.
 
 ## PR #34 DRC check
 

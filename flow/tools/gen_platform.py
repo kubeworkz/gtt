@@ -460,6 +460,18 @@ SRAMS = [
              ("raddr0", 6), ("raddr1", 6), ("raddr2", 6), ("raddr3", 6), ("raddr4", 6)],
      "outs": [("rdata0", 32), ("rdata1", 32), ("rdata2", 32), ("rdata3", 32), ("rdata4", 32)],
      "read": "comb"},
+    # Estimated predictive views for the TILE=64 macros (larger placeholder
+    # sizes and track-aligned fine-pitch M3 pins).
+    {"name": "sram_4096x32_nr", "depth": 4096, "width": 32, "size": (96.0, 96.0),
+     "ins": [("clk", 1), ("wen", 1), ("waddr", 12), ("wdata", 32), ("raddr", 192)],
+     "outs": [("rdata", 512)], "read": "comb", "pin_h": 0.032, "pin_w": 0.128},
+    {"name": "sram_dst_4096x32", "depth": 4096, "width": 32, "size": (150.0, 150.0),
+     "ins": [("clk", 1), ("fpu_we", 1), ("fpu_widx", 12), ("fpu_wdata", 32),
+             ("sfpu_we", 1), ("sfpu_wbase", 12), ("sfpu_wdata", 2048),
+             ("raddr0", 12), ("raddr1", 12), ("raddr2", 12), ("raddr3", 12),
+             ("sfpu_rbase", 12)],
+     "outs": [("rdata0", 32), ("rdata1", 32), ("rdata2", 32), ("rdata3", 32),
+              ("sfpu_rdata", 2048)], "read": "comb", "pin_h": 0.032, "pin_w": 0.128},
 ]
 MACRO_PIN = 0.180       # square signal pin on M3
 
@@ -501,18 +513,38 @@ def gen_macro_lef():
         w("  ORIGIN 0 0 ;")
         w("  SIZE %s BY %s ;" % (fmt(sx), fmt(sy)))
         w("  SYMMETRY X Y R90 ;")
+        pin_h = m.get("pin_h", MACRO_PIN)
+        pin_w = m.get("pin_w", MACRO_PIN)
         for side, names, x in (("in", ins, 0.60), ("out", outs, sx - 0.60)):
             n = len(names)
-            for i, pname in enumerate(names):
-                y = 0.80 + (sy - 1.60) * i / max(1, n - 1)
+            if "pin_h" in m:
+                # Place fine-pitch pins on M3 routing tracks so the detailed
+                # router can access them on the routing grid.
+                k0 = int(__import__("math").ceil(
+                    (0.80 + PIN / 2 - PITCH / 2) / PITCH))
+                k1 = int(__import__("math").floor(
+                    (sy - 0.80 - PIN / 2 - PITCH / 2) / PITCH))
+                assert n <= (k1 - k0 + 1), "macro pin track overflow"
+                ks = []
+                for i in range(n):
+                    k = int(round(k0 + (k1 - k0) * i / max(1, n - 1)))
+                    if ks and k <= ks[-1]:
+                        k = ks[-1] + 1
+                    assert k <= k1, "macro pin track overflow"
+                    ks.append(k)
+                ys = [PITCH / 2 + PITCH * k for k in ks]
+            else:
+                ys = [0.80 + (sy - 1.60) * i / max(1, n - 1)
+                      for i in range(n)]
+            for pname, y in zip(names, ys):
                 w("  PIN %s" % pname)
                 w("    DIRECTION %s ;" % ("INPUT" if side == "in" else "OUTPUT"))
                 w("    USE SIGNAL ;")
                 w("    PORT")
                 w("      LAYER M3 ;")
                 w("      RECT %s %s %s %s ;" % (
-                    fmt(x - MACRO_PIN / 2), fmt(y - MACRO_PIN / 2),
-                    fmt(x + MACRO_PIN / 2), fmt(y + MACRO_PIN / 2)))
+                    fmt(x - pin_w / 2), fmt(y - pin_h / 2),
+                    fmt(x + pin_w / 2), fmt(y + pin_h / 2)))
                 w("    END")
                 w("  END %s" % pname)
         w("  PIN VDD")
@@ -650,13 +682,16 @@ def gen_macro_lib():
       max_transition : 0.20;
     }""")
                 else:
-                    setup = IN_CONSTRAINTS if not async_read or nm == "wen" else ""
+                    setup = IN_CONSTRAINTS if (not async_read or nm in (
+                        "wen", "fpu_we", "sfpu_we")) else ""
                     out.append(f"""    pin ({nm}) {{
       direction : input;
       capacitance : 0.0010;
       max_transition : 0.20;""" + setup + "\n    }")
             else:
-                setup = IN_CONSTRAINTS if (not async_read or nm in ("waddr", "wdata")) else ""
+                setup = IN_CONSTRAINTS if (not async_read or nm in (
+                    "waddr", "wdata", "fpu_widx", "fpu_wdata",
+                    "sfpu_wbase", "sfpu_wdata")) else ""
                 out.append(f"""    bus ({nm}) {{
       bus_type : bus{bits};
       direction : input;
@@ -664,8 +699,12 @@ def gen_macro_lib():
       max_transition : 0.20;""" + setup + "\n    }")
         for nm, bits in m["outs"]:
             if async_read:
-                suffix = nm.replace("rdata", "")
-                rel = "raddr" + suffix
+                if nm == "sfpu_rdata":
+                    rel = "sfpu_rbase"
+                elif nm.startswith("rdata"):
+                    rel = "raddr" + nm[len("rdata"):]
+                else:
+                    rel = "raddr" + nm.replace("rdata", "")
                 tb = OUT_TIMING.format(rel=rel, ttype="combinational",
                                        r0="0.0900", r1="0.1400", r2="0.1000", r3="0.1600",
                                        f0="0.0850", f1="0.1350", f2="0.0950", f3="0.1500")

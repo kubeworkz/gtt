@@ -27,14 +27,17 @@ site `asap5_sc` 0.256 x 0.896 um, rail height 0.064 um):
 | `lef/asap5_tech.lef` | 6 routing layers M1-M6, cut layers V1-V5, 5 default vias, site `asap5_sc` |
 | `lef/asap5_cells.lef` | 16 synthetic cells: INV, BUFx2, NAND2, NOR2, AND2, OR2, XOR2, XNOR2, MUX2, AOI21, OAI21, DFF, TIEHI, TIELO, FILLx1/x2 |
 | `lib/asap5_cells_tt.lib` | NLDM timing, area and capacitance for those cells (TT, 25 C, 0.70 V) |
-| `macros/lef/asap5_sram_macros.lef` | Block macros `sram_1024x32` (22 x 22 um), `sram_512x32` (16 x 22 um), `sram_64x16_1w1r` (12 x 12 um) and `sram_64x32_1w5r` (12 x 46 um) |
-| `macros/lib/asap5_sram_tt.lib` | Liberty models for those macros (setup/hold for sync macros, combinational arcs for async-read macros) |
+| `macros/lef/asap5_sram_macros.lef` | Block macros `sram_1024x32` (22 x 22 um), `sram_512x32` (16 x 22 um), `sram_64x16_1w1r` (12 x 12 um), `sram_64x32_1w5r` (12 x 46 um), and estimated predictive TILE=64 macros `sram_4096x32_nr` (96 x 96 um) and `sram_dst_4096x32` (150 x 150 um) |
+| `macros/lib/asap5_sram_tt.lib` | Liberty models for those macros (setup/hold for sync macros and write pins, combinational arcs for async-read macros) |
+| `gds/asap5_sram_macros.gds` | Estimated macro GDS view with the same outline, pin, rail and obstruction shapes as the macro LEF, built by `flow/tools/gen_asap5_macros_gds.py` |
 
 The SRAM macro names and ports match the RTL black boxes in `rtl/macros/`:
 
 - `sram_1024x32` / `sram_512x32`: `clk, en, we, addr[..], wdata[31:0], rdata[31:0]`
 - `sram_64x16_1w1r`: `clk, wen, waddr[5:0], wdata[15:0], raddr[5:0], rdata[15:0]` (async read)
 - `sram_64x32_1w5r`: `clk, wen, waddr[5:0], wdata[31:0], raddr0..4[5:0], rdata0..4[31:0]` (async read)
+- `sram_4096x32_nr`: `clk, wen, waddr[11:0], wdata[31:0], raddr[191:0], rdata[511:0]` (16 read ports, async read)
+- `sram_dst_4096x32`: `clk, fpu_we, fpu_widx[11:0], fpu_wdata[31:0], sfpu_we, sfpu_wbase[11:0], sfpu_wdata[2047:0], raddr0..3[11:0], rdata0..3[31:0], sfpu_rbase[11:0], sfpu_rdata[2047:0]` (wide SFPU port and 4 single read ports, async read)
 
 **These files are placeholders.** Cell sizes, delays and macro sizes are not
 extracted from the ASAP5 OA library. Use them to bring up and benchmark the
@@ -49,6 +52,7 @@ Yosys 0.68 and OpenROAD 26Q4):
 flow/run.sh demo                                      # smoke test: Yosys + OpenROAD on flow/demo/demo.v
 CFG=flow/configs/tile8_mem.env flow/run.sh synth      # full 5-core reduced tile synthesis
 CFG=flow/configs/tile8_phys_smoke.env flow/run.sh pnr # labeled small physical-topology route + GDS
+CFG=flow/configs/tile64_phys_smoke.env flow/run.sh pnr # TILE=64 macro smoke route + GDS
 flow/run.sh synth                                     # default tile synthesis
 ```
 
