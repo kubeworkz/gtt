@@ -145,9 +145,17 @@ both platforms:
   via pad fits between pins. The macro files were regenerated with
   `flow/tools/gen_gt2n_macros.py` and `MANIFEST.sha256` was updated.
 
-A full ASAP5 `tile64_mem.env` synthesis was started but did not finish in
-about 9 minutes (stopped in the `TECHMAP` pass at about 3.3 GiB memory), so
-there is no full tensix_tile TILE=64 synthesis netlist result yet.
+The full ASAP5 `tile64_mem.env` synthesis was retried with the new macro
+views. On the local Docker container it stopped in Yosys `synth` step 26.21
+(`TECHMAP`) after about 10 minutes at about 3.4 GiB memory (the container
+limit is 4.8 GiB), so the local memory limit was the blocker.
+
+The same flow then finished on the remote Ubuntu 24.04 arm64 server (16
+CPUs, 30 GiB RAM) with Yosys 0.33. It took 2033 s CPU time (about 34 minutes)
+and 8.8 GiB peak memory, reported 0 check problems, and wrote a 125 MB
+`flow/out_tile64/synth.v`. The netlist has 1,090,534 cells: 26 `sram_1024x32`,
+5 `sram_512x32`, 2 `sram_4096x32_nr`, 1 `sram_dst_4096x32`, 14,069 DFFs and
+ASAP5 standard cells, with chip area 593107.55 um^2 (macro area unknown).
 
 Small physical-topology smoke tests place and route the macros:
 
