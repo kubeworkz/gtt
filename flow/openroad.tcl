@@ -161,32 +161,53 @@ if {[info exists ::env(MACRO_PLACE_TCL)] && $::env(MACRO_PLACE_TCL) ne ""} {
     if {[llength $macros] > 0} {
         puts "== auto macro placement: [llength $macros] macros =="
         if {$platform_type eq "gt2n"} {
+            # Size-aware packing for the GT2N estimated predictive macros.
+            # Rows start on a row-boundary y and wrap at the core right edge.
+            # All margins, gaps and macro heights are multiples of 1.008 um,
+            # so every macro rail stays on a row-boundary y band.
             set macro_x0 4.032
             set macro_y0 4.032
             set macro_gap 2.016
-            set macro_break 3
-            set macro_row_y 20.160
+            set core_r [$block getCoreArea]
+            set core_xmax [expr {double([$core_r xMax]) / $dbu}]
+            set macro_limit [expr {$core_xmax - 2.016}]
+            set x $macro_x0
+            set y $macro_y0
+            set row_h 0.0
+            foreach inst $macros {
+                set w [expr {double([[$inst getMaster] getWidth]) / $dbu}]
+                set h [expr {double([[$inst getMaster] getHeight]) / $dbu}]
+                if {$x > $macro_x0 && $x + $w > $macro_limit} {
+                    set x $macro_x0
+                    set y [expr {$y + $row_h + $macro_gap}]
+                    set row_h 0.0
+                }
+                place_macro -macro_name [$inst getName] -location [list $x $y] -orientation R0
+                puts "   placed [$inst getName] ([format %.3f $w] x [format %.3f $h] um) at $x,$y"
+                if {$h > $row_h} { set row_h $h }
+                set x [expr {$x + $w + $macro_gap}]
+            }
         } else {
             set macro_x0 4.0
             set macro_y0 4.0
             set macro_gap 4.0
             set macro_break 999
             set macro_row_y $macro_y0
-        }
-        set x $macro_x0
-        set y $macro_y0
-        set macro_idx 0
-        foreach inst $macros {
-            set w [expr {double([[$inst getMaster] getWidth]) / $dbu}]
-            set h [expr {double([[$inst getMaster] getHeight]) / $dbu}]
-            if {$macro_idx >= $macro_break} {
-                set y $macro_row_y
-                if {$macro_idx == $macro_break} { set x $macro_x0 }
+            set x $macro_x0
+            set y $macro_y0
+            set macro_idx 0
+            foreach inst $macros {
+                set w [expr {double([[$inst getMaster] getWidth]) / $dbu}]
+                set h [expr {double([[$inst getMaster] getHeight]) / $dbu}]
+                if {$macro_idx >= $macro_break} {
+                    set y $macro_row_y
+                    if {$macro_idx == $macro_break} { set x $macro_x0 }
+                }
+                place_macro -macro_name [$inst getName] -location [list $x $y] -orientation R0
+                puts "   placed [$inst getName] ([format %.1f $w] x [format %.1f $h] um) at $x,$y"
+                incr macro_idx
+                set x [expr {$x + $w + $macro_gap}]
             }
-            place_macro -macro_name [$inst getName] -location [list $x $y] -orientation R0
-            puts "   placed [$inst getName] ([format %.1f $w] x [format %.1f $h] um) at $x,$y"
-            incr macro_idx
-            set x [expr {$x + $w + $macro_gap}]
         }
         cut_rows
     }

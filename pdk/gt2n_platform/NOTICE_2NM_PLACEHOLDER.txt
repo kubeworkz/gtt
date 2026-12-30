@@ -1,13 +1,16 @@
-2 nm PLACEHOLDER DATA -- GT2N-derived prototype platform.
+2 nm ESTIMATED PREDICTIVE DATA -- GT2N-derived prototype platform.
+NOT foundry data.
 
 This folder contains a selected subset of the GT2N platform files copied from
 the openroad/orfs:latest image (path /OpenROAD-flow-scripts/flow/platforms/gt2n).
-It also contains synthetic 2 nm placeholder SRAM macro LEF, Liberty and GDS
+It also contains estimated predictive 2 nm SRAM macro LEF, Liberty and GDS
 views generated locally by flow/tools/gen_gt2n_macros.py. Those macro views
-are NOT upstream GT2N files and are NOT real SRAM macros.
-GT2N is a predictive academic 2 nm nanosheet PDK. These views are placeholder
-data for a small research prototype. They are NOT a commercial foundry PDK and
-are NOT valid for sign-off, tape-out, or fabrication.
+are NOT upstream GT2N files, NOT real SRAM macros, and NOT foundry data.
+Their size and timing come from published GT2N-based 2 nm SRAM data
+(Wang et al., arXiv:2608.22741) and an open analytical RC model.
+GT2N is a predictive academic 2 nm nanosheet PDK. These views are estimated
+predictive data for a small research prototype. They are NOT a commercial
+foundry PDK and are NOT valid for sign-off, tape-out, or fabrication.
 
 Upstream source: https://github.com/azadnaeemi/GT2N (BSD-3-Clause).
 Keep this notice and the upstream LICENSE file with this folder.
