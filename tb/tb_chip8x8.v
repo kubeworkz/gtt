@@ -15,6 +15,8 @@ module tb_chip8x8;
     localparam SFPU_LANES = 8;
     localparam GRID_X = 6;
     localparam GRID_Y = 6;
+    localparam XW = 4;
+    localparam YW = 4;
 
     reg clk = 1'b0;
     reg rst = 1'b1;
@@ -37,7 +39,7 @@ module tb_chip8x8;
     chip_top #(
         .TILE(TILE), .FPU_LANES(FPU_LANES), .SFPU_LANES(SFPU_LANES),
         .L1_AW(12), .BANK_AW(10), .MEM_MACRO(0),
-        .GRID_X(GRID_X), .GRID_Y(GRID_Y), .XW(4), .YW(4)
+        .GRID_X(GRID_X), .GRID_Y(GRID_Y), .XW(XW), .YW(YW)
     ) dut (
         .clk(clk), .rst(rst),
         .host_req_valid(host_req_valid), .host_req_ready(host_req_ready),
@@ -247,6 +249,18 @@ module tb_chip8x8;
 
     initial begin
         errors = 0;
+
+        // Sizing checks: the cell grid must fit the XW/YW-bit NoC coordinates.
+        if ((GRID_X < 2) || (GRID_Y < 2) ||
+            ((GRID_X + 2) > (1 << XW)) || ((GRID_Y + 2) > (1 << YW))) begin
+            $display("FAIL: tb_chip8x8 grid sizing: %0d x %0d tiles on %0d x %0d cells, %0d/%0d-bit coordinates",
+                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2, XW, YW);
+            $finish;
+        end else begin
+            $display("PASS: tb_chip8x8 grid sizing: %0d x %0d tiles on %0d x %0d cells fit %0d/%0d-bit NoC coordinates",
+                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2, XW, YW);
+        end
+
         host_req_valid = 2'b00;
         host_req_ifetch = 2'b00;
         host_req_we = 2'b00;

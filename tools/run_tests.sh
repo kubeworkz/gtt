@@ -60,3 +60,9 @@ iverilog -g2012 -I rtl -o build/tb_chip8x8 $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8.v
 vvp build/tb_chip8x8 | grep -E "PASS|FAIL"
+
+echo "== tb_chip10x10 (8x8 tile / 10x10 cell chip grid) =="
+iverilog -g2012 -I rtl -o build/tb_chip10x10 $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip10x10.v
+vvp build/tb_chip10x10 | grep -E "PASS|FAIL"

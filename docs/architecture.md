@@ -138,7 +138,10 @@ the test checks both host cache hierarchies. `tb/tb_chip8x8.v` repeats
 the checks on an 8x8 torus cell grid (`GRID_X=6`, `GRID_Y=6`, 36 tiles)
 with source tile (6,6), sink tile (1,1), DRAM (0,6), ETH (6,0), hosts
 (7,1)/(7,2) and receiver tiles (1,6)/(6,1); its firmware is the `chip8_*`
-set from `tools/gen_fw.py --chip`.
+set from `tools/gen_fw.py --chip`. `tb/tb_chip10x10.v` repeats the same
+checks on a 10x10 torus cell grid (`GRID_X=8`, `GRID_Y=8`, 64 tiles) with
+the `chip10_*` firmware, and checks that the grid fits the 4-bit NoC
+coordinates.
 
 ## Datapath details
 

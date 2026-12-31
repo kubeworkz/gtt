@@ -1,0 +1,117 @@
+# Plan: scale the clean-room tile model toward a full Blackhole-style chip
+
+This plan is for the clean-room, scaled Tensix-style model in this repo. It is
+not Tenstorrent RTL, and it does not use Tenstorrent data. All ASAP5, ASAP7
+and GT2N physical data here is placeholder or estimated predictive data. It is
+not foundry data and is not valid for sign-off, tape-out or fabrication.
+
+The goal is a larger and more complete clean-room model, not a fabricable
+Blackhole chip. A real chip needs real specifications, real RTL and a real
+foundry PDK.
+
+## 1. Gaps in the RTL
+
+What the repo has now:
+
+- One tile with 5 PicoRV32 cores, one matrix engine, one vector unit and two
+  5-port NoC routers.
+- TILE=32 tile size, 16 KiB or 64 KiB of L1. The real Blackhole tile has
+  1536 KiB of L1.
+- A chip grid with Tensix tiles, simple DRAM and Ethernet endpoints, and two
+  host models. Each host models cache tags and hits, not a full RV64 core.
+
+What is missing for a Blackhole-style chip:
+
+- More tile features: bigger L1, more memory ports, more matrix formats, and
+  more of the real instruction and control set.
+- A fuller host: a real RV64 core or a more complete host model, and 16 hosts
+  in four clusters of four.
+- More accurate DRAM, Ethernet and PCIe endpoints, and a real clock and reset
+  structure for the whole chip.
+- Fabricable SRAM macros. The current macros are behaviour models for
+  simulation and black boxes for synthesis.
+
+Work steps:
+
+1. Pick the target chip size and tile count for the model. Record it in
+   `docs/architecture.md`.
+2. List the missing tile and host features in a table, with a priority for
+   each.
+3. Add the high-priority features one at a time, with a test for each.
+
+## 2. Gaps in simulation
+
+What the repo has now:
+
+- Self-checking testbenches for one tile, a 2x2 tile grid and a 6x6 tile grid.
+- 4-bit NoC coordinates, which allow up to a 16x16 cell torus (14x14 tiles).
+- No simulation of a full-chip clock, reset, boot or long traffic run.
+
+What is missing:
+
+- A test of the largest grid the 4-bit coordinates allow.
+- A traffic and congestion check for a full grid.
+- A boot and reset test for all tiles and hosts together.
+- A regression script that runs all tests and checks the results.
+
+Work steps:
+
+1. Add a grid-size parameter to a testbench and run the largest grid that fits
+   in memory and time. `tb_chip10x10` does this for 8x8 tiles (10x10 cells).
+   The 14x14 tile grid fits the coordinates but is too slow for the default
+   regression.
+2. Add a traffic test that sends packets between many tile pairs and checks
+   for lost or reordered packets.
+3. Add a simple boot and reset test for the whole grid.
+4. Add the new tests to `tools/run_tests.sh`.
+
+## 3. Gaps in the physical flow
+
+What the repo has now:
+
+- A placeholder ASAP5 platform, plus ASAP7 placeholder and GT2N estimated
+  predictive platforms. None is valid for sign-off.
+- Synthesis of the full 5-core tile.
+- Full tile PnR never finished: detailed placement or detailed route stopped
+  on the full TILE=8 and TILE=64 netlists.
+- A reduced-cell TILE=64 block-macro route finished with 0 DRC violations on
+  the ASAP5 placeholder platform. No GDS merge for that block-macro run.
+- Small smoke tests place, route and write GDS.
+
+What is missing:
+
+- A real PDK with complete LEF, Liberty and GDS views and DRC/LVS decks.
+- A flow that finishes a full tile, then many tiles, then the chip top level.
+- A chip floorplan, top-level NoC routing, clock tree, power grid and IO.
+- Enough compute for multi-tile and full-chip runs.
+
+Work steps:
+
+1. Keep the block-level flow. Finish the reduced-cell TILE=64 route through
+   GDS merge by adding block macro shapes to `def2gds.py`.
+2. Improve the full-tile floorplan and macro placement, and try the full tile
+   on a larger x86 machine.
+3. Split the tile into blocks and route each block. Join the blocks at the top
+   level.
+4. Try a small multi-tile block, then grow the tile count.
+5. Only use a real PDK for sign-off data. Until then, label all results as
+   placeholder or estimated predictive data.
+
+## 4. What we can do now, ranked
+
+Ranked from easiest and most useful to hardest.
+
+| Rank | Task | Area | Why it is ranked here |
+| --- | --- | --- | --- |
+| 1 | Simulate a larger grid (done: 8x8 tiles on 10x10 cells, with sizing checks) | Simulation | The grid and 4-bit coordinates support 16x16 cells (14x14 tiles), but that full grid takes too long to simulate in Icarus. |
+| 2 | Add a many-to-many traffic test on a large grid | Simulation | Uses the current tile and router RTL. Checks the NoC under load. |
+| 3 | Finish GDS merge for the reduced-cell TILE=64 block-macro route | Physical flow | The route already has 0 DRC. The merge needs block macro shapes in `def2gds.py`. |
+| 4 | Add a full-chip boot and reset test | Simulation | Needs a small reset and boot model, but no new RTL blocks. |
+| 5 | Add high-priority tile features (larger L1, more formats) | RTL | Changes RTL and needs new tests. L1 size grows macro count and route load. |
+| 6 | Add more hosts and a fuller host model | RTL | New RTL and tests. Host count affects the chip grid and NoC load. |
+| 7 | Retry full-tile PnR on a larger x86 machine | Physical flow | Needs more memory and cores. Still uses placeholder data. |
+| 8 | Route a small multi-tile block | Physical flow | Needs a new floorplan, top-level routing and more compute. |
+| 9 | Full-chip physical design with a real PDK | Physical flow | Needs a real PDK, real macro views, foundry decks and much more compute. |
+
+Do items 1 to 4 first. They need no new PDK and no large compute. Item 9 is
+blocked until a real PDK and foundry data are available.

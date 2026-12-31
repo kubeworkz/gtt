@@ -112,6 +112,8 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   paths: source tile (6,6) to sink tile (1,1) with echo on NoC0 and NoC1,
   request/response to DRAM (0,6), ETH (6,0) and hosts (7,1)/(7,2), and
   host-to-tile packets to (1,6) and (6,1).
+- `tb_chip10x10.v` runs the same checks on a 10x10 torus cell grid
+  (`GRID_X=8`, `GRID_Y=8`, 64 Tensix tiles), with grid sizing checks.
 
 ## Repository layout
 
@@ -175,6 +177,7 @@ Testbenches:
 | `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
+| `tb_chip10x10.v` | 10x10 torus cell grid (8x8 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 
