@@ -281,6 +281,78 @@ after detailed route:
   31,632 violations after 16:27 and about 3.4 GiB memory. No `routed.def` or
   `5_route_drc.rpt` exists for this run.
 
+#### Fanout repair experiment
+
+`flow/out_tile64_bb/openroad_fanout_fix.tcl` runs `repair_design` before
+placement and then places, routes, and writes timing, skew, and power reports.
+It has an optional `dont_touch` filter. The filter limits
+`repair_design -pre_placement` to the 12 named high-fanout nets (`rst`,
+`_025191_`, `_000000_[0]`..`_000009_[0]`).
+
+The normal-repair run (`flow/out_tile64_bb_fanout_drv/`) uses the same script
+without the filter. Its pre-placement DRV pass found 162 fanout violations
+and inserted 1,219 buffers in 468 nets. CTS created 1,944 clock buffers.
+Global route finished with 0 congestion, 112,945 nets, 539,024 vias, and
+12,010,742 um wire. Detailed route finished with 0 DRC violations. The run
+wrote `routed.def` (360 MB) and `routed.v` (139 MB), with `EXIT=0`.
+
+Filtered placement at `GPL_DENSITY=0.65` (`flow/out_tile64_bb_fanout_filter/`)
+inserted 1,060 buffers in 12 nets, but detailed placement failed with 229
+illegal cells in 115 overlap pairs. `check_placement` reported DPL-0033 and
+the run exited with `EXIT=1`. Most of the failed cells are original MUX, DFF,
+and AND cells in one cluster near x≈797–816 um, y≈1201–1285 um; only 6 are
+inserted buffers.
+
+Filtered placement at `GPL_DENSITY=0.50`
+(`flow/out_tile64_bb_fanout_filter_d50/`) passed:
+
+- Repair inserted 1,060 buffers in 12 nets. Global placement finished at
+  iteration 495 with HPWL 10,786,815.47 um. The legalizer converged at
+  iteration 70 in 20.20 s with legalized HPWL 10,899,457.9 um.
+  `check_placement` passed, and the run wrote `placed.def` and `gpl.def` with
+  `EXIT=0`.
+- A route run resumed from `placed.def` with fillers deferred until after
+  detailed route. CTS created 1,904 clock buffers and wrote
+  `cts_placed.def`.
+- Global route finished in 9:27 with 0 congestion, 112,745 routed nets, and
+  11,693,047 um wire.
+- Detailed route finished in 5,278.50 s (about 1 h 28 min) with 0 violations
+  after 13 optimization iterations (iteration 0: 47,117 violations;
+  iteration 13: 0). Filler placement then placed 3,257,380 fillers.
+- `5_route_drc.rpt` is 0 bytes, and the run wrote `routed.def` (349 MB) and
+  `routed.v` (139 MB) with `EXIT=0`. Reports were written to
+  `flow/out_tile64_bb_fanout_filter_d50/reports/`.
+
+Route report comparison, density-0.50 filtered route vs. normal-repair
+route:
+
+| Item | Density-0.50 filtered route | Normal-repair route |
+|---|---|---|
+| Worst setup path slack | +0.73 ns (MET) | +0.74 ns (MET) |
+| Worst hold path slack | +0.01 ns (MET) | +0.01 ns (MET) |
+| `wns max` / `tns max` | 0.00 / 0.00 | 0.00 / 0.00 |
+| Setup skew | -0.01 ns | -0.01 ns |
+| Clock source latency | 0.14 ns | 0.15 ns |
+| Clock target latency | -0.15 ns | -0.16 ns |
+| Total power | 8.41e-03 W | 8.42e-03 W |
+| Clock power | 5.69e-03 W (67.6%) | 5.69e-03 W (67.6%) |
+| Combinational power | 1.74e-03 W | 1.77e-03 W |
+| Sequential power | 9.86e-04 W | 9.55e-04 W |
+| Leakage power | 1.79e-03 W | 1.79e-03 W |
+
+Both runs meet timing with almost the same slack. The filtered route has
+0.01 ns less setup margin, the same hold margin, and the same skew. Total
+power is 0.01 mW lower in the filtered route. The normal-repair route buffers
+many fanout nets, so its worst setup path passes through buffers `fanout756`,
+`fanout754`, and `max_cap755`. The filtered route repairs only the 12 named
+nets, so its worst setup path still drives fanout 86 directly on
+`_187816_/Q`. This costs 0.01 ns, but it does not cause a violation. Both
+power reports contain warning `STA-2402` (register activity did not converge
+after 50 passes), so the power numbers are estimates only. These are
+ASAP5 placeholder platform data based on the ASAP7-derived 7 nm placeholder
+views, not foundry data, and are not valid for sign-off, tape-out, or
+fabrication.
+
 GDS merge was not run. `flow/tools/def2gds.py` was not changed for the block
 macros, so full GDS merge for this experiment is not supported.
 `flow/run.sh` fails fast when `EXTRA_LEF` is set and GDS merge starts, so it
