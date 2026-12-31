@@ -57,9 +57,9 @@ What is missing:
 Work steps:
 
 1. Add a grid-size parameter to a testbench and run the largest grid that fits
-   in memory and time. `tb_chip10x10` does this for 8x8 tiles (10x10 cells).
-   The 14x14 tile grid fits the coordinates but is too slow for the default
-   regression.
+   in memory and time. `tb_chip14x14` does this for 12x12 tiles (14x14
+   cells). The 14x14 tile grid fits the coordinates but is too slow for the
+   default regression.
 2. Add a traffic test that sends packets between many tile pairs and checks
    for lost or reordered packets.
 3. Add a simple boot and reset test for the whole grid.
@@ -103,7 +103,7 @@ Ranked from easiest and most useful to hardest.
 
 | Rank | Task | Area | Why it is ranked here |
 | --- | --- | --- | --- |
-| 1 | Simulate a larger grid (done: 8x8 tiles on 10x10 cells, with sizing checks) | Simulation | The grid and 4-bit coordinates support 16x16 cells (14x14 tiles), but that full grid takes too long to simulate in Icarus. |
+| 1 | Simulate a larger grid (done: 12x12 tiles on 14x14 cells, with sizing checks) | Simulation | The grid and 4-bit coordinates support 16x16 cells (14x14 tiles), but that full grid takes too long to simulate in Icarus. |
 | 2 | Add a many-to-many traffic test on a large grid | Simulation | Uses the current tile and router RTL. Checks the NoC under load. |
 | 3 | Finish GDS merge for the reduced-cell TILE=64 block-macro route | Physical flow | The route already has 0 DRC. The merge needs block macro shapes in `def2gds.py`. |
 | 4 | Add a full-chip boot and reset test | Simulation | Needs a small reset and boot model, but no new RTL blocks. |

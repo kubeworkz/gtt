@@ -601,6 +601,15 @@ def main():
             "chip10_sink_n1": fw_chip_sink_n1(src=(8, 8), sink=(1, 1)),
             "chip10_host_rx": fw_chip_host_rx(),
             "chip10_idle": fw_chip_idle(),
+            # 14x14 cell grid (12x12 tiles): source (12,12), sink (1,1),
+            # DRAM (0,12), ETH (12,0), hosts (13,1) and (13,2)
+            "chip14_src": fw_chip_src(src=(12, 12), sink=(1, 1), dram=(0, 12),
+                                      eth=(12, 0), host0=(13, 1), host1=(13, 2)),
+            "chip14_sink": fw_chip_sink(src=(12, 12), sink=(1, 1)),
+            "chip14_src_n1": fw_chip_src_n1(src=(12, 12), sink=(1, 1)),
+            "chip14_sink_n1": fw_chip_sink_n1(src=(12, 12), sink=(1, 1)),
+            "chip14_host_rx": fw_chip_host_rx(),
+            "chip14_idle": fw_chip_idle(),
         }
         for name, asm in chip_progs.items():
             n = asm.write_hex(os.path.join(out, f"{name}.hex"))

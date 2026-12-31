@@ -141,7 +141,8 @@ with source tile (6,6), sink tile (1,1), DRAM (0,6), ETH (6,0), hosts
 set from `tools/gen_fw.py --chip`. `tb/tb_chip10x10.v` repeats the same
 checks on a 10x10 torus cell grid (`GRID_X=8`, `GRID_Y=8`, 64 tiles) with
 the `chip10_*` firmware, and checks that the grid fits the 4-bit NoC
-coordinates.
+coordinates. `tb/tb_chip14x14.v` runs the checks on a 14x14 torus cell
+grid (`GRID_X=12`, `GRID_Y=12`, 144 tiles) with the `chip14_*` firmware.
 
 ## Datapath details
 
