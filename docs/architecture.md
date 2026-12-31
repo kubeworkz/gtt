@@ -143,6 +143,13 @@ checks on a 10x10 torus cell grid (`GRID_X=8`, `GRID_Y=8`, 64 tiles) with
 the `chip10_*` firmware, and checks that the grid fits the 4-bit NoC
 coordinates. `tb/tb_chip14x14.v` runs the checks on a 14x14 torus cell
 grid (`GRID_X=12`, `GRID_Y=12`, 144 tiles) with the `chip14_*` firmware.
+`tb/tb_chip16x16.v` runs the checks on the largest 4-bit grid, 16x16 torus
+cells (`GRID_X=14`, `GRID_Y=14`, 196 tiles), with the `chip16_*` firmware.
+`tb/tb_chip8x8_traffic.v` runs a many-to-many traffic test on the 8x8 cell
+grid (6x6 tiles): every tile BRISC runs `chip8_traffic.hex`, sends a 2-flit
+packet to all 35 other tiles, and stores received flits in L1 words
+3840..3909. The test checks all 36 tiles for lost, reordered, duplicate or
+self packets (1260 packets, 2520 flits in total).
 
 ## Datapath details
 

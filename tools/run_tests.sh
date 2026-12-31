@@ -61,6 +61,12 @@ iverilog -g2012 -I rtl -o build/tb_chip8x8 $RTL \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8.v
 vvp build/tb_chip8x8 | grep -E "PASS|FAIL"
 
+echo "== tb_chip8x8_traffic (6x6 tile all-to-all NoC traffic) =="
+iverilog -g2012 -I rtl -o build/tb_chip8x8_traffic $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8_traffic.v
+vvp build/tb_chip8x8_traffic | grep -E "PASS|FAIL"
+
 echo "== tb_chip10x10 (8x8 tile / 10x10 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip10x10 $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
@@ -72,3 +78,9 @@ iverilog -g2012 -I rtl -o build/tb_chip14x14 $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip14x14.v
 vvp build/tb_chip14x14 | grep -E "PASS|FAIL"
+
+echo "== tb_chip16x16 (14x14 tile / 16x16 cell chip grid) =="
+iverilog -g2012 -I rtl -o build/tb_chip16x16 $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip16x16.v
+vvp build/tb_chip16x16 | grep -E "PASS|FAIL"

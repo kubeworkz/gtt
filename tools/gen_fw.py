@@ -549,6 +549,85 @@ def fw_chip_host_rx():
     return a
 
 
+def fw_chip_traffic():
+    """Many-to-many chip traffic firmware for every tile BRISC (NoC0).
+
+    Testbench preloads L1 word 0 with the local tile ID, word 1 with the
+    number of peers, and words 2..N+1 with the destination codes of all
+    other tiles. The core sends a 2-flit packet to every peer, and stores
+    received flits in arrival order at L1 words 3840..3909. It drains the
+    receive FIFO while waiting for transmit space, then sets STAGE bit 0
+    after it receives all expected flits.
+    """
+    rx_word = 3840
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, 0)
+    a.lw(11, 0, 16)            # own tile ID
+    a.lw(12, 4, 16)            # number of peers
+    a.li(14, 8)                # peer destination list at L1 words 2..
+    a.li(20, rx_word * 4)      # receive buffer byte pointer
+    a.li(21, 0)                # received flit count
+    a.slli(22, 12, 1)          # expected flits = 2 * peer count
+    a.slli(15, 11, 8)
+    a.li(23, 0xA500_0000)      # payload marker and sender ID
+    a.or_(15, 15, 23)
+    a.li(13, 0)                # peer index
+    a.label("send_loop")
+    a.beq(13, 12, "drain_loop")
+    a.lw(23, 0, 14)
+    a.sw(23, 0xBC, 10)         # arm head flit to this peer
+    # Wait for transmit space for flit 0; drain receive FIFO while waiting.
+    a.label("tx0_wait")
+    a.lw(24, 0xB0, 10)
+    a.andi(24, 24, 1)
+    a.beq(24, 0, "tx0_norx")
+    a.lw(25, 0xB4, 10)
+    a.sw(25, 0, 20)
+    a.addi(20, 20, 4)
+    a.addi(21, 21, 1)
+    a.label("tx0_norx")
+    a.lw(24, 0xB8, 10)
+    a.andi(24, 24, 1)
+    a.beq(24, 0, "tx0_wait")
+    a.sw(15, 0xC0, 10)         # flit 0
+    # Wait for transmit space for flit 1; drain receive FIFO while waiting.
+    a.label("tx1_wait")
+    a.lw(24, 0xB0, 10)
+    a.andi(24, 24, 1)
+    a.beq(24, 0, "tx1_norx")
+    a.lw(25, 0xB4, 10)
+    a.sw(25, 0, 20)
+    a.addi(20, 20, 4)
+    a.addi(21, 21, 1)
+    a.label("tx1_norx")
+    a.lw(24, 0xB8, 10)
+    a.andi(24, 24, 1)
+    a.beq(24, 0, "tx1_wait")
+    a.ori(25, 15, 1)
+    a.sw(25, 0xC4, 10)         # flit 1 (tail)
+    a.addi(13, 13, 1)
+    a.addi(14, 14, 4)
+    a.j("send_loop")
+    # Drain remaining receive flits.
+    a.label("drain_loop")
+    a.beq(21, 22, "done")
+    a.lw(24, 0xB0, 10)
+    a.andi(24, 24, 1)
+    a.beq(24, 0, "drain_loop")
+    a.lw(25, 0xB4, 10)
+    a.sw(25, 0, 20)
+    a.addi(20, 20, 4)
+    a.addi(21, 21, 1)
+    a.j("drain_loop")
+    a.label("done")
+    a.li(26, 1)
+    a.sw(26, 0xD8, 10)         # STAGE bit 0: all packets sent and received
+    a.label("end")
+    a.j("end")
+    return a
+
+
 def fw_chip_idle():
     a = Asm()
     a.label("end")
@@ -591,6 +670,7 @@ def main():
             "chip8_src_n1": fw_chip_src_n1(src=(6, 6), sink=(1, 1)),
             "chip8_sink_n1": fw_chip_sink_n1(src=(6, 6), sink=(1, 1)),
             "chip8_host_rx": fw_chip_host_rx(),
+            "chip8_traffic": fw_chip_traffic(),
             "chip8_idle": fw_chip_idle(),
             # 10x10 cell grid (8x8 tiles): source (8,8), sink (1,1),
             # DRAM (0,8), ETH (8,0), hosts (9,1) and (9,2)
@@ -610,6 +690,16 @@ def main():
             "chip14_sink_n1": fw_chip_sink_n1(src=(12, 12), sink=(1, 1)),
             "chip14_host_rx": fw_chip_host_rx(),
             "chip14_idle": fw_chip_idle(),
+            # 16x16 cell grid (14x14 tiles, max with 4-bit coordinates):
+            # source (14,14), sink (1,1), DRAM (0,14), ETH (14,0),
+            # hosts (15,1) and (15,2)
+            "chip16_src": fw_chip_src(src=(14, 14), sink=(1, 1), dram=(0, 14),
+                                      eth=(14, 0), host0=(15, 1), host1=(15, 2)),
+            "chip16_sink": fw_chip_sink(src=(14, 14), sink=(1, 1)),
+            "chip16_src_n1": fw_chip_src_n1(src=(14, 14), sink=(1, 1)),
+            "chip16_sink_n1": fw_chip_sink_n1(src=(14, 14), sink=(1, 1)),
+            "chip16_host_rx": fw_chip_host_rx(),
+            "chip16_idle": fw_chip_idle(),
         }
         for name, asm in chip_progs.items():
             n = asm.write_hex(os.path.join(out, f"{name}.hex"))

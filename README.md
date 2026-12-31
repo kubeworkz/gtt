@@ -116,6 +116,8 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   (`GRID_X=8`, `GRID_Y=8`, 64 Tensix tiles), with grid sizing checks.
 - `tb_chip14x14.v` runs the same checks on a 14x14 torus cell grid
   (`GRID_X=12`, `GRID_Y=12`, 144 Tensix tiles), with grid sizing checks.
+- `tb_chip16x16.v` runs the same checks on the largest 4-bit grid: 16x16
+  torus cells (`GRID_X=14`, `GRID_Y=14`, 196 Tensix tiles).
 
 ## Repository layout
 
@@ -179,8 +181,10 @@ Testbenches:
 | `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
+| `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles) all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits |
 | `tb_chip10x10.v` | 10x10 torus cell grid (8x8 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 | `tb_chip14x14.v` | 14x14 torus cell grid (12x12 tiles) with grid sizing checks and the same packet, endpoint and host checks |
+| `tb_chip16x16.v` | 16x16 torus cell grid (14x14 tiles, largest 4-bit grid) with grid sizing checks and the same packet, endpoint and host checks |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 
