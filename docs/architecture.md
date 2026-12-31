@@ -149,7 +149,11 @@ cells (`GRID_X=14`, `GRID_Y=14`, 196 tiles), with the `chip16_*` firmware.
 grid (6x6 tiles): every tile BRISC runs `chip8_traffic.hex`, sends a 2-flit
 packet to all 35 other tiles, and stores received flits in L1 words
 3840..3909. The test checks all 36 tiles for lost, reordered, duplicate or
-self packets (1260 packets, 2520 flits in total).
+self packets (1260 packets, 2520 flits in total). `tb/tb_chip8x8_boot.v` runs
+a boot and reset test on the same grid: all 36 tiles run `chip8_boot.hex` and
+write a unique signature, both hosts use their caches, then a second reset
+checks that tile stage/scratch/L1 signature and host cache, response and NoC
+state clear, all tiles reboot, and host backing memory is kept.
 
 ## Datapath details
 

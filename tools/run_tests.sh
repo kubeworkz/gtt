@@ -61,6 +61,12 @@ iverilog -g2012 -I rtl -o build/tb_chip8x8 $RTL \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8.v
 vvp build/tb_chip8x8 | grep -E "PASS|FAIL"
 
+echo "== tb_chip8x8_boot (full-chip boot and reset) =="
+iverilog -g2012 -I rtl -o build/tb_chip8x8_boot $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8_boot.v
+vvp build/tb_chip8x8_boot | grep -E "PASS|FAIL"
+
 echo "== tb_chip8x8_traffic (6x6 tile all-to-all NoC traffic) =="
 iverilog -g2012 -I rtl -o build/tb_chip8x8_traffic $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \

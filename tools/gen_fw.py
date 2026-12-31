@@ -549,6 +549,30 @@ def fw_chip_host_rx():
     return a
 
 
+def fw_chip_boot():
+    """Boot and reset test firmware for every tile BRISC (NoC0).
+
+    Testbench preloads L1 word 0 with the local tile ID. The core copies the
+    ID to MMIO SCRATCH, writes boot signature 0xB007A000 | ID to L1 word
+    3900, and sets STAGE bit 0. A second reset must clear STAGE and SCRATCH,
+    and the core must run again and rewrite the L1 signature.
+    """
+    a = Asm()
+    a.li(10, MMIO)
+    a.li(16, 0)
+    a.lw(11, 0, 16)            # own tile ID
+    a.sw(11, 0, 10)            # SCRATCH = own tile ID
+    a.li(12, 0xB007_A000)
+    a.or_(12, 12, 11)
+    a.li(16, 3900 * 4)
+    a.sw(12, 0, 16)            # boot signature in L1 word 3900
+    a.li(13, 1)
+    a.sw(13, 0xD8, 10)         # STAGE bit 0
+    a.label("end")
+    a.j("end")
+    return a
+
+
 def fw_chip_traffic():
     """Many-to-many chip traffic firmware for every tile BRISC (NoC0).
 
@@ -671,6 +695,7 @@ def main():
             "chip8_sink_n1": fw_chip_sink_n1(src=(6, 6), sink=(1, 1)),
             "chip8_host_rx": fw_chip_host_rx(),
             "chip8_traffic": fw_chip_traffic(),
+            "chip8_boot": fw_chip_boot(),
             "chip8_idle": fw_chip_idle(),
             # 10x10 cell grid (8x8 tiles): source (8,8), sink (1,1),
             # DRAM (0,8), ETH (8,0), hosts (9,1) and (9,2)

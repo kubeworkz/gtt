@@ -48,11 +48,9 @@ What the repo has now:
 - 4-bit NoC coordinates, which allow up to a 16x16 cell torus (14x14 tiles).
 - A many-to-many traffic test on the 8x8 cell grid (6x6 tiles): all 36 tiles
   send 2-flit packets to all 35 other tiles.
-- No simulation of a full-chip clock, reset, boot or long traffic run.
-
-What is missing:
-
-- A boot and reset test for all tiles and hosts together.
+- A boot and reset test on the 8x8 cell grid (6x6 tiles and both hosts): all
+  tiles boot, hosts use their caches, then a second reset checks state clears
+  and all tiles reboot.
 - A regression script that runs all tests and checks the results.
 
 Work steps:
@@ -64,7 +62,8 @@ Work steps:
 2. Add a traffic test that sends packets between many tile pairs and checks
    for lost or reordered packets. Done: `tb_chip8x8_traffic` passes on the
    server in 8m53s (10825 cycles) for 36 tiles, 1260 packets and 2520 flits.
-3. Add a simple boot and reset test for the whole grid.
+3. Add a simple boot and reset test for the whole grid. Done:
+   `tb_chip8x8_boot` passes on the server in 21s for 36 tiles and both hosts.
 4. Add the new tests to `tools/run_tests.sh`.
 
 ## 3. Gaps in the physical flow
@@ -108,7 +107,7 @@ Ranked from easiest and most useful to hardest.
 | 1 | Simulate a larger grid (done: 14x14 tiles on 16x16 cells, with sizing checks) | Simulation | The largest 4-bit grid measured on the server: all checks passed in 20m04s. |
 | 2 | Add a many-to-many traffic test on a large grid (done: 36 tiles, 1260 packets, 2520 flits, no loss or reorder) | Simulation | Uses the current tile and router RTL. Checks the NoC under load. |
 | 3 | Finish GDS merge for the reduced-cell TILE=64 block-macro route | Physical flow | The route already has 0 DRC. The merge needs block macro shapes in `def2gds.py`. |
-| 4 | Add a full-chip boot and reset test | Simulation | Needs a small reset and boot model, but no new RTL blocks. |
+| 4 | Add a full-chip boot and reset test (done: 36 tiles and both hosts, boot/reset/reboot checks pass) | Simulation | Needs a small reset and boot model, but no new RTL blocks. |
 | 5 | Add high-priority tile features (larger L1, more formats) | RTL | Changes RTL and needs new tests. L1 size grows macro count and route load. |
 | 6 | Add more hosts and a fuller host model | RTL | New RTL and tests. Host count affects the chip grid and NoC load. |
 | 7 | Retry full-tile PnR on a larger x86 machine | Physical flow | Needs more memory and cores. Still uses placeholder data. |
