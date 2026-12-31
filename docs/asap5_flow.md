@@ -251,13 +251,28 @@ and hit the 1,000-iteration phase-2 limit with 253 violations in 115 illegal
 cells. Diamond recovery then recovered all 115/115 stuck cells.
 `check_placement -verbose` reported no problems, and
 `flow/out_tile64_bb/placed.def` was written. Legalized HPWL was
-11,004,439.1 um (4% above the 10,589,547.9 um pre-legalization HPWL). CTS,
-global route, detailed route, and GDS merge were not run, so this experiment
-has no `routed.def` or `final.gds` yet. `flow/tools/def2gds.py` was not changed
-for the block macros, so this experiment is placement-only and full GDS merge
-for it is not supported. `flow/run.sh` fails fast when `EXTRA_LEF` is set and
-GDS merge starts, so it cannot write a GDS without the block macro shapes. The
-`STOP_AFTER=placement` run skips the GDS merge and still works. Run
+11,004,439.1 um (4% above the 10,589,547.9 um pre-legalization HPWL).
+
+A follow-up run resumed from `placed.def` and ran CTS, fillers, global route,
+and detailed route without GDS merge:
+
+- CTS finished. It created 15 clock buffers for the macro clock net and
+  1,944 for the register clock net, with 36 and 13,796 sinks. Post-CTS
+  detailed placement hit the 1,000-iteration phase-2 limit with 148 illegal
+  cells. Diamond recovery recovered 148/148 stuck cells in 525.18 s.
+- Filler placement finished and placed 3,250,488 filler instances.
+- Global route finished in 15:44. It routed 111,726 nets with 0 congestion,
+  531,463 vias, and 11,944,211 um wire. It wrote
+  `flow/out_tile64_bb/routes.guide`.
+- Detailed route stopped at 50% of its first optimization iteration with
+  28,626 violations after 14:50 and about 3.1 GiB memory. No `routed.def` or
+  `5_route_drc.rpt` exists for this experiment.
+
+GDS merge was not run. `flow/tools/def2gds.py` was not changed for the block
+macros, so full GDS merge for this experiment is not supported.
+`flow/run.sh` fails fast when `EXTRA_LEF` is set and GDS merge starts, so it
+cannot write a GDS without the block macro shapes. The `STOP_AFTER=placement`
+run skips the GDS merge and still works. Run
 `bash flow/test_gds_extra_lef_guard.sh` to check the guard with a fake docker;
 it confirms that `def2gds.py` never starts. The default `tile64_mem.env` and
 `openroad.tcl` auto macro placement are unchanged. The block macro views are
