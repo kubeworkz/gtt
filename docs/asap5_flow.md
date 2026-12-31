@@ -268,6 +268,19 @@ and detailed route without GDS merge:
   28,626 violations after 14:50 and about 3.1 GiB memory. No `routed.def` or
   `5_route_drc.rpt` exists for this experiment.
 
+A second follow-up run resumed from `placed.def` with fillers deferred until
+after detailed route:
+
+- CTS and post-CTS detailed placement finished again. Diamond recovery
+  recovered 148/148 stuck cells in 488.63 s, and the run wrote
+  `flow/out_tile64_bb/cts_placed.def`.
+- Global route finished in 15:12. It routed 111,726 nets with 0 congestion,
+  530,943 vias, and 11,945,484 um wire. It wrote
+  `flow/out_tile64_bb/routes_nofill.guide`.
+- Detailed route stopped at 60% of its first optimization iteration with
+  31,632 violations after 16:27 and about 3.4 GiB memory. No `routed.def` or
+  `5_route_drc.rpt` exists for this run.
+
 GDS merge was not run. `flow/tools/def2gds.py` was not changed for the block
 macros, so full GDS merge for this experiment is not supported.
 `flow/run.sh` fails fast when `EXTRA_LEF` is set and GDS merge starts, so it
