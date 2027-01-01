@@ -299,7 +299,8 @@ CHIP_BODY_HOST1 = 0x405704
 
 
 def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
-                host0=(3, 1), host1=(3, 2), XW=4, YW=4):
+                host0=(3, 1), host1=(3, 2), XW=4, YW=4,
+                l1_aw=None, l1_kib=None):
     """Chip test source tile BRISC (NoC0).
 
     Sends 4 words from L1 words 0..3 to the sink tile, receives the 4-word
@@ -405,6 +406,33 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     a.lw(13, 0xB4, 10)
     a.sw(13, 0, 16)
     a.addi(16, 16, 4)
+    if (l1_aw is not None) and (l1_kib is not None):
+        # Big-L1 chip checks. D-scratch moves to 1<<(l1_aw+2); check its
+        # first word and last word of the 8 KiB range at words 3848..3849.
+        # Then write the last L1 word and check that the first word above
+        # the L1 size reads 0, stored at words 3850..3851.
+        ds_base = 1 << (l1_aw + 2)
+        l1_words = l1_kib * 256
+        a.li(18, ds_base)
+        a.li(19, 0x5A5A_5A5A)
+        a.sw(19, 0, 18)
+        a.lw(20, 0, 18)
+        a.li(21, 3848 * 4)
+        a.sw(20, 0, 21)
+        a.li(18, ds_base + 0x1FFC)
+        a.li(19, 0xA5A5_5A5A)
+        a.sw(19, 0, 18)
+        a.lw(20, 0, 18)
+        a.sw(20, 4, 21)
+        a.li(18, (l1_words - 1) * 4)
+        a.li(19, 0xC0FF_EE01)
+        a.sw(19, 0, 18)
+        a.lw(20, 0, 18)
+        a.li(21, 3850 * 4)
+        a.sw(20, 0, 21)
+        a.li(18, l1_words * 4)
+        a.lw(20, 0, 18)
+        a.sw(20, 4, 21)
     a.li(15, 8)
     a.sw(15, 0xD8, 10)
     a.label("end")
@@ -689,6 +717,7 @@ def main():
     ap.add_argument("--chip", action="store_true", help="also generate chip test firmware (chip_src, chip_sink, chip_idle)")
     ap.add_argument("--l1-aw", type=int, default=None, help="L1 word address width override (default 12, or 14 for TILE>=64)")
     ap.add_argument("--l1-kib", type=int, default=None, help="L1 size in KiB for BRISC boundary checks (for example 1536 with --l1-aw 19)")
+    ap.add_argument("--chip-l1big", action="store_true", help="also generate 2x2-grid chip firmware for the 1536 KiB L1 tiles (suffix _l1big)")
     args = ap.parse_args()
     out = os.path.normpath(args.out)
     os.makedirs(out, exist_ok=True)
@@ -764,6 +793,20 @@ def main():
         for name, asm in chip_progs.items():
             n = asm.write_hex(os.path.join(out, f"{name}.hex"))
             print(f"{name}: {n} instructions")
+    if args.chip_l1big:
+        # 2x2-grid chip test with 1536 KiB L1 tiles (L1_AW=19). Same map as
+        # the default chip test, plus L1 boundary and D-scratch checks.
+        chip_big_progs = {
+            "chip_src": fw_chip_src(l1_aw=19, l1_kib=1536),
+            "chip_sink": fw_chip_sink(),
+            "chip_src_n1": fw_chip_src_n1(),
+            "chip_sink_n1": fw_chip_sink_n1(),
+            "chip_host_rx": fw_chip_host_rx(),
+            "chip_idle": fw_chip_idle(),
+        }
+        for name, asm in chip_big_progs.items():
+            n = asm.write_hex(os.path.join(out, f"{name}_l1big.hex"))
+            print(f"{name}_l1big: {n} instructions")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,8 @@ python tools/gen_vectors.py
 python tools/gen_fw.py --tile 8 --chip
 python tools/gen_fw.py --tile 32 --suffix _t32
 python tools/gen_fw.py --tile 64 --suffix _t64
-python tools/gen_fw.py --tile 32 --l1-aw 19 --l1-kib 1536 --suffix _l1big
+python tools/gen_fw.py --tile 32 --l1-aw 19 --l1-kib 1536 --suffix _l1big --chip-l1big
+python tools/gen_rv64_prog.py
 
 RTL="third_party/picorv32/picorv32.v rtl/macros/sram_1024x32.v rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v rtl/macros/sram_64x32_1w5r.v rtl/macros/sram_4096x32_nr.v rtl/macros/sram_dst_4096x32.v rtl/noc_router.v rtl/l1_arbiter.v rtl/unpacker.v rtl/packer.v rtl/riscv_core.v rtl/fpu_matmul.v rtl/sfpu.v rtl/tile_ctrl.v rtl/tensix_tile.v"
 
@@ -26,6 +27,12 @@ vvp build/tb_fpu | grep -E "PASS|FAIL|MISMATCH"
 echo "== tb_fpu_fp32 =="
 iverilog -g2012 -I rtl -o build/tb_fpu_fp32 rtl/unpacker.v rtl/fpu_matmul.v tb/tb_fpu_fp32.v
 vvp build/tb_fpu_fp32 | grep -E "PASS|FAIL|MISMATCH"
+
+echo "== tb_rv64_host (RV64 core through the host cache hierarchy) =="
+iverilog -g2012 -I rtl -o build/tb_rv64_host \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/rv64_core.v rtl/rv64_host.v \
+  tb/tb_rv64_host.v
+vvp build/tb_rv64_host | grep -E "PASS|FAIL"
 
 echo "== tb_sfpu =="
 iverilog -g2012 -I rtl -o build/tb_sfpu rtl/sfpu.v tb/tb_sfpu.v
@@ -60,6 +67,13 @@ iverilog -g2012 -I rtl -o build/tb_chip $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip.v
 vvp build/tb_chip | grep -E "PASS|FAIL"
+
+echo "== tb_chip_l1big (2x2 tile / 4x4 cell chip grid, 1536 KiB L1 per tile, optional) =="
+iverilog -g2012 -I rtl -DL1_SINGLE_MACRO -o build/tb_chip_l1big $RTL \
+  rtl/macros/sram_393216x32.v rtl/l1_arbiter_big.v \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip_l1big.v
+vvp build/tb_chip_l1big | grep -E "PASS|FAIL"
 
 echo "== tb_chip8x8 (6x6 tile / 8x8 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip8x8 $RTL \
