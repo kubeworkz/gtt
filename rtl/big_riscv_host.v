@@ -7,9 +7,12 @@
 //   - a small coherent backing memory model and a NoC endpoint that
 //     can transmit and receive flits
 //
-// Reads walk L1 -> L2 -> L3 -> backing memory and fill upper level tags on
-// a miss. Cache data is abstracted by the coherent backing memory. Writes
-// go through to backing memory and invalidate matching tags in L1D/L2/L3.
+// Reads walk L1 -> L2 -> L3 -> backing memory. Each level has real line
+// data storage: a lower-level hit returns the stored line and fills the
+// upper level with that line; a backing memory read fills L3, L2 and L1.
+// Writes go through to backing memory and invalidate matching lines in
+// L1D/L2/L3. A reset clears valid bits and data tags but keeps the cached
+// line contents and backing memory.
 module big_riscv_host #(
     parameter ADDR_W = 64,
     parameter L1I_KB = 32,
@@ -57,6 +60,8 @@ module big_riscv_host #(
     output reg  [31:0]          noc_last_payload
 );
     localparam LINE_B = 64;
+    localparam DW     = LINE_B * 8;
+    localparam LINEW  = LINE_B / 8;
     localparam FLIT_W = 34 + XW + YW;
     localparam RQ_W   = XW + YW;
     localparam BODY_W = 32 - RQ_W;
@@ -86,8 +91,23 @@ module big_riscv_host #(
 
     wire [MEM_AW-1:0] bword = q_addr[3 +: MEM_AW];
 
+    // Full line at the current address, read from backing memory.
+    function [DW-1:0] back_line;
+        input [ADDR_W-1:0] a;
+        integer k;
+        reg [MEM_AW-1:0] base;
+        begin
+            base = {a[6 +: MEM_AW-3], 3'b000};
+            for (k = 0; k < LINEW; k = k + 1)
+                back_line[k*64 +: 64] = backing_mem[base + k];
+        end
+    endfunction
+
     // ------------------------------------------------------- cache levels
     wire l1i_hit, l1d_hit, l2_hit, l3_hit;
+    wire [63:0] l1i_rdata, l1d_rdata, l2_rdata, l3_rdata;
+    wire [DW-1:0] l1i_line, l1d_line, l2_line, l3_line;
+    wire [DW-1:0] back_data = back_line(q_addr);
     wire fill_any = ((state == S_L2) && l2_hit) ||
                     ((state == S_L3) && l3_hit) ||
                     (state == S_BACK);
@@ -96,33 +116,43 @@ module big_riscv_host #(
     wire l2_fill  = ((state == S_L3) && l3_hit) || (state == S_BACK);
     wire l3_fill  = (state == S_BACK);
     wire inv_any  = (state == S_WRITE);
+    // Fill sources: L1 gets the line from the level that hit (or backing),
+    // L2 gets the line from L3 (or backing), L3 gets the backing line.
+    wire [DW-1:0] l1_fill_data = (state == S_L2) ? l2_line :
+                                 (state == S_L3) ? l3_line : back_data;
+    wire [DW-1:0] l2_fill_data = (state == S_L3) ? l3_line : back_data;
+    wire [DW-1:0] l3_fill_data = back_data;
 
     cache_level #(.ADDR_W(ADDR_W), .WAYS(2), .SETS(L1I_SETS),
                   .LINE_BYTES(LINE_B), .WORD_BYTES(8)) u_l1i (
         .clk(clk), .rst(rst),
         .lookup_addr(q_addr), .lookup_hit(l1i_hit),
-        .fill_en(l1i_fill), .fill_addr(q_addr),
+        .lookup_rdata(l1i_rdata), .lookup_line(l1i_line),
+        .fill_en(l1i_fill), .fill_addr(q_addr), .fill_data(l1_fill_data),
         .inv_en(1'b0), .inv_addr(q_addr)
     );
     cache_level #(.ADDR_W(ADDR_W), .WAYS(4), .SETS(L1D_SETS),
                   .LINE_BYTES(LINE_B), .WORD_BYTES(8)) u_l1d (
         .clk(clk), .rst(rst),
         .lookup_addr(q_addr), .lookup_hit(l1d_hit),
-        .fill_en(l1d_fill), .fill_addr(q_addr),
+        .lookup_rdata(l1d_rdata), .lookup_line(l1d_line),
+        .fill_en(l1d_fill), .fill_addr(q_addr), .fill_data(l1_fill_data),
         .inv_en(inv_any), .inv_addr(q_addr)
     );
     cache_level #(.ADDR_W(ADDR_W), .WAYS(8), .SETS(L2_SETS),
                   .LINE_BYTES(LINE_B), .WORD_BYTES(8)) u_l2 (
         .clk(clk), .rst(rst),
         .lookup_addr(q_addr), .lookup_hit(l2_hit),
-        .fill_en(l2_fill), .fill_addr(q_addr),
+        .lookup_rdata(l2_rdata), .lookup_line(l2_line),
+        .fill_en(l2_fill), .fill_addr(q_addr), .fill_data(l2_fill_data),
         .inv_en(inv_any), .inv_addr(q_addr)
     );
     cache_level #(.ADDR_W(ADDR_W), .WAYS(16), .SETS(L3_SETS),
                   .LINE_BYTES(LINE_B), .WORD_BYTES(8)) u_l3 (
         .clk(clk), .rst(rst),
         .lookup_addr(q_addr), .lookup_hit(l3_hit),
-        .fill_en(l3_fill), .fill_addr(q_addr),
+        .lookup_rdata(l3_rdata), .lookup_line(l3_line),
+        .fill_en(l3_fill), .fill_addr(q_addr), .fill_data(l3_fill_data),
         .inv_en(inv_any), .inv_addr(q_addr)
     );
 
@@ -193,7 +223,7 @@ module big_riscv_host #(
                     state <= S_WRITE;
                 end else if (q_ifetch) begin
                     if (l1i_hit) begin
-                        rsp_rdata  <= backing_mem[bword];
+                        rsp_rdata  <= l1i_rdata;
                         rsp_valid  <= 1'b1;
                         l1i_hits   <= l1i_hits + 1'b1;
                         state      <= S_IDLE;
@@ -203,7 +233,7 @@ module big_riscv_host #(
                     end
                 end else begin
                     if (l1d_hit) begin
-                        rsp_rdata  <= backing_mem[bword];
+                        rsp_rdata  <= l1d_rdata;
                         rsp_valid  <= 1'b1;
                         l1d_hits   <= l1d_hits + 1'b1;
                         state      <= S_IDLE;
@@ -215,7 +245,7 @@ module big_riscv_host #(
             end
             S_L2: begin
                 if (l2_hit) begin
-                    rsp_rdata <= backing_mem[bword];
+                    rsp_rdata <= l2_rdata;
                     rsp_valid <= 1'b1;
                     l2_hits   <= l2_hits + 1'b1;
                     state     <= S_IDLE;
@@ -226,7 +256,7 @@ module big_riscv_host #(
             end
             S_L3: begin
                 if (l3_hit) begin
-                    rsp_rdata <= backing_mem[bword];
+                    rsp_rdata <= l3_rdata;
                     rsp_valid <= 1'b1;
                     l3_hits   <= l3_hits + 1'b1;
                     state     <= S_IDLE;

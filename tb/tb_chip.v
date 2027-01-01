@@ -316,6 +316,24 @@ module tb_chip;
             $display("PASS: host0 cache hierarchy (L1I/L1D/L2/L3) hits and misses");
         end
 
+        // ------------------------------------------- cache data use check
+        // Line 0 is in L1D, L1I, L2 and L3 after the reads above. Change the
+        // backing memory, then read and ifetch line 0 again. The hits must
+        // return the line stored in the cache, not the changed backing word.
+        dut.g_row[1].g_col[3].g_node.g_host.u_host.backing_mem[0] = 64'hDEAD_BEEF_CAFE_0000;
+        host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
+        if (rd !== 64'h0123_4567_89AB_CDEF) begin
+            errors = errors + 1;
+            $display("FAIL: host0 L1D hit after backing change got %h", rd);
+        end
+        host_access(0, 1'b1, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
+        if (rd !== 64'h0123_4567_89AB_CDEF) begin
+            errors = errors + 1;
+            $display("FAIL: host0 L1I hit after backing change got %h", rd);
+        end else begin
+            $display("PASS: host0 cache hit returns stored line after backing memory change");
+        end
+
         // ------------------------------------------- host 1 basic memory
         host_access(1, 1'b0, 1'b0, 64'h0000_0000_0000_0010, 64'd0, rd);
         if (rd !== 64'hFACE_B00C_0000_0002) begin

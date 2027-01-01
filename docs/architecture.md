@@ -126,11 +126,14 @@ from the slides:
 | L2 | 128 KiB | 8 | 256 |
 | L3 | 2 MiB | 16 | 2048 |
 
-Reads walk L1 -> L2 -> L3 -> backing memory and fill upper level tags on
-misses. Writes go through to the backing memory and invalidate matching
-lines in L1D, L2 and L3. Cache data is abstracted by the coherent backing
-memory; tags, valid bits, replacement pointers and hit/miss counters are
-modelled. The host NoC endpoint can transmit packets (host TX request port
+Reads walk L1 -> L2 -> L3 -> backing memory and fill upper levels on
+misses. Each level has its own line data array at its full size: a hit
+returns the stored word, a lower-level hit fills the upper level from that
+level's stored line, and a backing memory read fills L3, L2 and L1.
+Writes go through to the backing memory and invalidate matching lines in
+L1D, L2 and L3. Tags, valid bits, data arrays, replacement pointers and
+hit/miss counters are modelled. A reset clears valid bits and tags but
+keeps the cached line data and the backing memory. The host NoC endpoint can transmit packets (host TX request port
 on the host and the chip top) and receive flits (count and last payload
 stored). DRAM, Ethernet and host endpoints reply to request flits: request
 payload is `{reply_dst[7:0], body[23:0]}` with `reply_dst = {dst_y[3:0],

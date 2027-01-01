@@ -1,10 +1,10 @@
-// cache_level.v - small behavioural set-associative cache tag model.
+// cache_level.v - small behavioural set-associative cache model.
 //
 // Clean-room model used by big_riscv_host for its L1I, L1D, L2 and L3
-// levels. Each cache has 64-byte lines. The model tracks valid bits, tags,
-// fills and invalidations at the full slide capacities. Data storage is
-// abstracted by the host's shared backing memory (writes are write-through
-// and invalidate matching tags), so a lookup only reports hit or miss.
+// levels. Each cache has 64-byte lines. The model stores valid bits, tags
+// and line data at the full slide capacities. A lookup returns the stored
+// line and the addressed 8-byte word on a hit. A fill copies a full line
+// into the victim way, and an invalidate clears matching valid bits.
 // Lookup is combinational; fill and invalidate take effect on the clock
 // edge. Victim choice is the first invalid way, otherwise a per-set
 // round-robin pointer.
@@ -17,12 +17,15 @@ module cache_level #(
 ) (
     input  wire                     clk,
     input  wire                     rst,
-    // combinational tag lookup
+    // combinational lookup
     input  wire [ADDR_W-1:0]        lookup_addr,
     output reg                      lookup_hit,
+    output reg [WORD_BYTES*8-1:0]   lookup_rdata,
+    output reg [LINE_BYTES*8-1:0]   lookup_line,
     // line fill (posedge)
     input  wire                     fill_en,
     input  wire [ADDR_W-1:0]        fill_addr,
+    input  wire [LINE_BYTES*8-1:0]  fill_data,
     // invalidate matching line (posedge)
     input  wire                     inv_en,
     input  wire [ADDR_W-1:0]        inv_addr
@@ -30,14 +33,19 @@ module cache_level #(
     localparam LINEW = LINE_BYTES / WORD_BYTES;
     localparam WB    = $clog2(WORD_BYTES);
     localparam LB    = $clog2(LINE_BYTES);
+    localparam WW    = (LINEW <= 2) ? 1 : $clog2(LINEW);
     localparam SETB  = $clog2(SETS);
     localparam TAGW  = ADDR_W - LB - SETB;
     localparam LINES = WAYS * SETS;
     localparam WAYB  = (WAYS <= 2) ? 1 : (WAYS <= 4) ? 2 : (WAYS <= 8) ? 3 : 4;
+    localparam DW    = LINE_BYTES * 8;
+    localparam WORDW = WORD_BYTES * 8;
 
     reg [LINES-1:0] valid;
-    reg [TAGW-1:0]  tag [0:LINES-1];
-    reg [WAYB-1:0]  rr  [0:SETS-1];
+    reg [TAGW-1:0]  tag  [0:LINES-1];
+    // Line data is one wide vector so simulator elaboration stays fast.
+    reg [LINES*DW-1:0] data;
+    reg [WAYB-1:0]  rr   [0:SETS-1];
 
     // ------------------------------------------------------------ lookup
     always @* begin : lookup_blk
@@ -45,13 +53,20 @@ module cache_level #(
         integer line;
         reg [SETB-1:0] s;
         reg [TAGW-1:0] t;
+        reg [WW-1:0]   w;
         s = lookup_addr[LB +: SETB];
         t = lookup_addr[LB+SETB +: TAGW];
-        lookup_hit = 1'b0;
+        w = lookup_addr[WB +: WW];
+        lookup_hit   = 1'b0;
+        lookup_rdata = {WORDW{1'b0}};
+        lookup_line  = {DW{1'b0}};
         for (li = 0; li < WAYS; li = li + 1) begin
             line = s * WAYS + li;
-            if (valid[line] && (tag[line] == t))
-                lookup_hit = 1'b1;
+            if (valid[line] && (tag[line] == t)) begin
+                lookup_hit   = 1'b1;
+                lookup_line  = data[line * DW +: DW];
+                lookup_rdata = data[line * DW + w * WORDW +: WORDW];
+            end
         end
     end
 
@@ -85,6 +100,7 @@ module cache_level #(
                 line = s * WAYS + way;
                 valid[line] <= 1'b1;
                 tag[line]   <= t;
+                data[line * DW +: DW] <= fill_data;
                 if (way == WAYS-1)
                     rr[s] <= {WAYB{1'b0}};
                 else

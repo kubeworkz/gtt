@@ -95,9 +95,10 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   form four clusters of four around the east and bottom edges. Each host
   has a 64-bit memory request port and a cache hierarchy with the slide
   sizes: L1 I-cache 32 KiB 2-way, L1 D-cache 32 KiB 4-way, L2 128 KiB
-  8-way, L3 2 MiB 16-way, 64-byte lines. Cache data is abstracted by a
-  coherent backing memory; tags, valid bits, hits, misses and invalidations
-  are modelled. The hosts also have a NoC0 endpoint that can transmit and
+  8-way, L3 2 MiB 16-way, 64-byte lines. Each level stores its own line
+  data, tags and valid bits; a lower-level hit fills the upper level from
+  its stored line, and a backing memory read fills L3, L2 and L1.
+  Hits, misses and invalidations are modelled. The hosts also have a NoC0 endpoint that can transmit and
   receive packets. They are models, not full RV64 cores.
 - Empty cells are pass-through router nodes. Peripheral cells attach to
   the NoC0 local port; NoC1 passes through them.
