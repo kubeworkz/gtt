@@ -54,12 +54,15 @@ The real Blackhole tile has 1536 KiB of L1. Here L1 is scaled down to 16 KiB
 (4 banks of `sram_1024x32`) for TILE=8/32, or 64 KiB (16 banks of
 `sram_1024x32`, `L1_AW=14`) for the scaled TILE=64 tile. The optional
 single-tile test `tb_tile_l1big.v` models the full 1536 KiB Blackhole L1
-size with one `sram_393216x32` macro (393216 words) and `L1_AW=19`; the
+size with one `sram_393216x32` macro (393216 words) and `L1_AW=19`. The
+optional chip test `tb_chip_l1big.v` uses the same 1536 KiB L1 on every
+tile of a 2x2 tile grid (compile with `-DL1_SINGLE_MACRO`). The default
 chip tests keep the 16 KiB L1. Each core
 has its own 2 KiB instruction SRAM macro (`sram_512x32`) and an 8 KiB
 D-scratch memory starting just above L1: byte addresses
 `0x0000_4000..0x0000_5FFF` for `L1_AW=12` (two banks of `sram_1024x32`),
-and `0x0001_0000..0x0001_1FFF` for `L1_AW=14`. The PicoRV32 cores have the
+`0x0001_0000..0x0001_1FFF` for `L1_AW=14`, and
+`0x0020_0000..0x0020_1FFF` for `L1_AW=19`. The PicoRV32 cores have the
 M extension enabled (multiply and divide). These macro types are black
 boxes for synthesis and have behavioural models for simulation. BRISC is
 wired to the NoC0 local port and NCRISC is wired to the NoC1 local port
@@ -95,11 +98,17 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   form four clusters of four around the east and bottom edges. Each host
   has a 64-bit memory request port and a cache hierarchy with the slide
   sizes: L1 I-cache 32 KiB 2-way, L1 D-cache 32 KiB 4-way, L2 128 KiB
-  8-way, L3 2 MiB 16-way, 64-byte lines. Each level stores its own line
-  data, tags and valid bits; a lower-level hit fills the upper level from
-  its stored line, and a backing memory read fills L3, L2 and L1.
-  Hits, misses and invalidations are modelled. The hosts also have a NoC0 endpoint that can transmit and
-  receive packets. They are models, not full RV64 cores.
+  8-way, L3 2 MiB 16-way, 64-byte lines. Each host models cache tags,
+  valid bits and cache hits and misses, plus stored line data in the
+  cache model. Each level keeps its own line data; a lower-level hit
+  fills the upper level from its stored line, and a backing memory read
+  fills L3, L2 and L1. Invalidations are modelled too. The hosts also have a NoC0 endpoint that can transmit and
+  receive packets. `rv64_host.v` connects a clean-room RV64 core
+  (`rv64_core.v`, RV64I plus MUL/DIV) to the host cache hierarchy:
+  instruction fetches go through L1I/L2/L3 and data loads/stores through
+  L1D/L2/L3. `tb_rv64_host.v` runs a small RV64 program through it. The
+  chip grid hosts do not attach `rv64_core` yet: the chip grid uses the
+  host cache model (`big_riscv_host.v`) without the core attached.
 - Empty cells are pass-through router nodes. Peripheral cells attach to
   the NoC0 local port; NoC1 passes through them.
 - Peripheral NoC0 endpoints can send responses. A request payload is
@@ -118,6 +127,10 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   paths: source tile (6,6) to sink tile (1,1) with echo on NoC0 and NoC1,
   request/response to DRAM (0,6), ETH (6,0) and hosts (7,1)/(7,2), and
   host-to-tile packets to (1,6) and (6,1).
+- `tb_chip_l1big.v` runs the same checks on the 2x2 tile chip grid with a
+  1536 KiB L1 per tile (`L1_AW=19`, `-DL1_SINGLE_MACRO`): every tile and
+  core is checked for the large L1 and the 8 KiB D-scratch at
+  `0x0020_0000`.
 - `tb_chip10x10.v` runs the same checks on a 10x10 torus cell grid
   (`GRID_X=8`, `GRID_Y=8`, 64 Tensix tiles), with grid sizing checks.
 - `tb_chip14x14.v` runs the same checks on a 14x14 torus cell grid
@@ -144,6 +157,7 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
 | `rtl/chip_node.v` | NoC node wrapper for DRAM/ETH/host/idle cells |
 | `rtl/dram_core.v`, `rtl/eth_core.v` | DRAM and Ethernet endpoint models |
 | `rtl/big_riscv_host.v`, `rtl/cache_level.v` | big RISC-V host and cache hierarchy models |
+| `rtl/rv64_core.v`, `rtl/rv64_host.v` | clean-room RV64I+M core and host wrapper that runs instructions through the cache hierarchy |
 | `rtl/riscv_core.v` | PicoRV32 wrapper (MUL/DIV, 2 KiB IMEM, 8 KiB D-scratch, L1 data port, MMIO port) |
 | `rtl/l1_arbiter.v` | 11-master, 4-bank round-robin L1 arbiter |
 | `rtl/unpacker.v`, `rtl/packer.v` | L1 <-> Src/Dst DMA engines |
@@ -199,6 +213,8 @@ Testbenches:
 | `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
 | `tb_tile_l1big.v` | optional single-tile test with a 1536 KiB L1 (Blackhole size): TILE=32, `L1_AW=19`, one `sram_393216x32` macro and `l1_arbiter_big` (compile with `-DL1_SINGLE_MACRO`); same flow as `tb_tile32`, D-scratch at `0x0020_0000`, writes and reads back the last L1 word (`0x17FFFC`), and checks that `0x180000` reads 0 |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
+| `tb_rv64_host.v` | RV64 core (`rv64_core.v`) on the host cache hierarchy: runs `firmware/rv64_host_prog.hex` (ALU, loads/stores, byte access, branch loop, JAL/JALR), checks register and backing memory results, and checks instruction fetches and data accesses use L1I/L1D/L2/L3 (including an L1I eviction that refills from an L2 hit) |
+| `tb_chip_l1big.v` | optional 2x2 tile chip test with a 1536 KiB L1 per tile (`L1_AW=19`, `-DL1_SINGLE_MACRO`): same checks as `tb_chip`, plus checks that all 4 tiles have 393216-word L1 macros, every core has two 1024-word D-scratch banks (8 KiB), the last L1 word (`0x17FFFC`) reads back, and the first word above 1536 KiB reads 0 |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
 | `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts): all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits; then hosts 0..7 send request flits to hosts 8..15 and check 8 replies |
 | `tb_chip8x8_boot.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts in four clusters of four) boot and reset: all 36 tiles boot and write a signature, all 16 hosts use their caches, then a second reset checks tile state and all host cache/NoC state clear, all tiles reboot, and all host backing memory is kept |

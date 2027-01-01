@@ -110,7 +110,9 @@ order: east edge `y=1..GRID_Y`, bottom row `x=GRID_X+1..0`, then top corners
 `(0,0)` and `(GRID_X+1,0)`. Host 0 is at `(GRID_X+1,1)` and host 1 is at
 `(GRID_X+1,2)`. With `NHOSTS=16` on the 8x8 or larger cell grid, the hosts
 form four clusters of four, matching the full Blackhole chip host count.
-The clean-room hosts are models, not full RV64 cores.
+The clean-room chip grid hosts are cache and NoC models. The optional
+`rv64_host` wrapper attaches the RV64 core to the cache model; chip grid
+hosts do not attach `rv64_core` yet.
 
 `GRID_EXTRA_X` adds empty cell columns on the east edge. With
 `GRID_EXTRA_X=1`, `GRID_X=14`, `GRID_Y=10`, `XW=5`, `YW=4`, the grid is
@@ -140,6 +142,17 @@ payload is `{reply_dst[7:0], body[23:0]}` with `reply_dst = {dst_y[3:0],
  dst_x[3:0]}`, and the response is one flit `{tag[3:0], body[23:0]}` to
 `reply_dst` with tag `4'hD` (DRAM), `4'hE` (Ethernet) or `4'hF` (host).
 Each endpoint holds one outstanding request response at a time.
+`rtl/rv64_host.v` extends the host cache model with a clean-room RV64I+M
+control core (`rtl/rv64_core.v`): 32 64-bit registers, 64-bit PC, ALU and
+word operations, branches, JAL/JALR, byte/half/word/double loads and
+stores, and MUL/DIV/REM. The core drives the host memory request port, so
+instruction fetches walk L1I/L2/L3 and data accesses walk L1D/L2/L3. Stores
+of less than 8 bytes read the word, merge the bytes and write the word.
+`tb/tb_rv64_host.v` runs `firmware/rv64_host_prog.hex` and checks the
+results and the cache counters: cold fetches miss L1I/L2/L3, loop fetches
+hit L1I, and a jump to two far lines in the same L1I set evicts line 0 so
+the return fetch to address 8 misses L1I and hits L2. The chip grid still
+uses `big_riscv_host` (cache and NoC model) without the core attached.
 
 Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
 `firmware/chip_src_n1.hex`, `firmware/chip_sink_n1.hex`,
@@ -150,8 +163,15 @@ NoC0 packet (BRISC, L1 words 3840..3843) and a 4-word NoC1 packet
 DRAM (0,1), ETH (1,0) and both hosts (3,1)/(3,2), and checks the 4
 response flits stored at L1 words 3854..3857. `tb/tb_chip.v` also sends a
 2-flit NoC0 packet from host 0 to tile (1,2) and from host 1 to tile
-(2,2); those tiles run `chip_host_rx` (BRISC, L1 words 3840..3841), and
-the test checks both host cache hierarchies. `tb/tb_chip8x8.v` repeats
+(2,2); those tiles run `chip_host_rx` (BRISC, L1 words 3840..3841), and the test checks both host cache hierarchies. `tb/tb_chip_l1big.v`
+repeats the same chip checks on the 2x2 tile grid with the 1536 KiB L1
+model (`L1_AW=19`, `-DL1_SINGLE_MACRO`, one `sram_393216x32` macro per
+tile): it checks that all 4 tiles have the 393216-word L1 macro, that
+every core has two 1024-word D-scratch banks (8 KiB) and `L1_AW=19`, and
+runs chip firmware that checks the last L1 word (`0x17FFFC`), the first
+word above 1536 KiB (reads 0) and the first and last D-scratch words at
+`0x0020_0000..0x0020_1FFF`. The default chip tests keep the 16 KiB L1.
+`tb/tb_chip8x8.v` repeats
 the checks on an 8x8 torus cell grid (`GRID_X=6`, `GRID_Y=6`, 36 tiles)
 with source tile (6,6), sink tile (1,1), DRAM (0,6), ETH (6,0), hosts
 (7,1)/(7,2) and receiver tiles (1,6)/(6,1); its firmware is the `chip8_*`
