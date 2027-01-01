@@ -49,6 +49,11 @@ What the repo has now:
 - 4-bit NoC coordinates, which allow up to a 16x16 cell torus (14x14 tiles).
 - A 14x10 tile grid (140 tiles, full Blackhole die tile count) on a 17x12
   cell torus with 5-bit X and 4-bit Y coordinates: `tb_chip_blackhole`.
+  It also has 16 hosts in four clusters of four, checks cache reads and
+  writes on all 16 hosts, and checks host request/response flits between
+  hosts 0..7 and hosts 8..15. Its final PASS line prints only after the
+  16-host checks pass: `PASS: tb_chip_blackhole all checks passed (113
+  cycles after reset, 16 hosts)`.
 - A many-to-many traffic test on the 8x8 cell grid (6x6 tiles): all 36 tiles
   send 2-flit packets to all 35 other tiles.
 - A boot and reset test on the 8x8 cell grid (6x6 tiles and 16 hosts in four

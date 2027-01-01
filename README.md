@@ -123,8 +123,13 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
 - `tb_chip_blackhole.v` runs the same checks on the full Blackhole die
   tile count: 14x10 Tensix tiles (140 tiles) on a 17x12 cell torus
   (`GRID_X=14`, `GRID_Y=10`, `GRID_EXTRA_X=1`) with 5-bit X and 4-bit Y
-  NoC coordinates. The tile count matches the full Blackhole die; it is
-  still a clean-room model, not Blackhole RTL.
+  NoC coordinates. It also sets `NHOSTS=16` in the same four clusters of
+  four, checks cache reads and writes on all 16 hosts, and checks host
+  request/response flits between hosts 0..7 and hosts 8..15. The final
+  PASS line prints only after all checks pass: `PASS: tb_chip_blackhole
+  all checks passed (113 cycles after reset, 16 hosts)`. The tile count
+  matches the full Blackhole die; it is still a clean-room model, not
+  Blackhole RTL.
 
 ## Repository layout
 
@@ -193,7 +198,7 @@ Testbenches:
 | `tb_chip10x10.v` | 10x10 torus cell grid (8x8 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 | `tb_chip14x14.v` | 14x14 torus cell grid (12x12 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 | `tb_chip16x16.v` | 16x16 torus cell grid (14x14 tiles, largest 4-bit grid) with grid sizing checks and the same packet, endpoint and host checks |
-| `tb_chip_blackhole.v` | 17x12 torus cell grid (14x10 tiles, 140 tiles, full Blackhole die tile count) with 5-bit X and 4-bit Y coordinates: grid sizing/tile-count checks and the same packet, endpoint and host checks |
+| `tb_chip_blackhole.v` | 17x12 torus cell grid (14x10 tiles, 140 tiles, full Blackhole die tile count) with 5-bit X and 4-bit Y coordinates and 16 hosts in four clusters of four: grid sizing/tile-count checks, the same packet and endpoint checks, cache reads and writes on all 16 hosts, host request/response flits between hosts 0..7 and hosts 8..15, and the 16-host final PASS line |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 
