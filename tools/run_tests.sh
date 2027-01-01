@@ -90,3 +90,9 @@ iverilog -g2012 -I rtl -o build/tb_chip16x16 $RTL \
   rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip16x16.v
 vvp build/tb_chip16x16 | grep -E "PASS|FAIL"
+
+echo "== tb_chip_blackhole (14x10 tile / 17x12 cell full Blackhole die grid) =="
+iverilog -g2012 -I rtl -o build/tb_chip_blackhole $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/chip_node.v rtl/chip_top.v tb/tb_chip_blackhole.v
+vvp build/tb_chip_blackhole | grep -E "PASS|FAIL"

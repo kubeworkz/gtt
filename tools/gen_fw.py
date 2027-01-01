@@ -267,7 +267,9 @@ def _chip_dst(x, y, XW=4, YW=4):
 
 
 def _chip_req(rx, ry, body, XW=4, YW=4):
-    return (_chip_dst(rx, ry, XW, YW) << 24) | (body & 0xFFFFFF)
+    rq_w = XW + YW
+    body_w = 32 - rq_w
+    return (_chip_dst(rx, ry, XW, YW) << body_w) | (body & ((1 << body_w) - 1))
 
 
 CHIP_BODY_DRAM = 0xDEAD01
@@ -277,7 +279,7 @@ CHIP_BODY_HOST1 = 0x405704
 
 
 def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
-                host0=(3, 1), host1=(3, 2)):
+                host0=(3, 1), host1=(3, 2), XW=4, YW=4):
     """Chip test source tile BRISC (NoC0).
 
     Sends 4 words from L1 words 0..3 to the sink tile, receives the 4-word
@@ -287,7 +289,7 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     a = Asm()
     a.li(10, MMIO)
     # send 4 flits to the sink tile
-    a.li(11, _chip_dst(sink[0], sink[1]))
+    a.li(11, _chip_dst(sink[0], sink[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.li(16, 0)
     a.li(17, 4)
@@ -320,13 +322,13 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     # request/response checks: reply_dst = this source tile
     a.li(16, 3854 * 4)
     # DRAM endpoint request
-    a.li(11, _chip_dst(dram[0], dram[1]))
+    a.li(11, _chip_dst(dram[0], dram[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.label("dram_wait")
     a.lw(12, 0xB8, 10)
     a.andi(12, 12, 1)
     a.beq(12, 0, "dram_wait")
-    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_DRAM))
+    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_DRAM, XW, YW))
     a.sw(13, 0xC4, 10)
     a.label("dram_rx_wait")
     a.lw(12, 0xB0, 10)
@@ -336,13 +338,13 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     a.sw(13, 0, 16)
     a.addi(16, 16, 4)
     # Ethernet endpoint request
-    a.li(11, _chip_dst(eth[0], eth[1]))
+    a.li(11, _chip_dst(eth[0], eth[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.label("eth_wait")
     a.lw(12, 0xB8, 10)
     a.andi(12, 12, 1)
     a.beq(12, 0, "eth_wait")
-    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_ETH))
+    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_ETH, XW, YW))
     a.sw(13, 0xC4, 10)
     a.label("eth_rx_wait")
     a.lw(12, 0xB0, 10)
@@ -352,13 +354,13 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     a.sw(13, 0, 16)
     a.addi(16, 16, 4)
     # host 0 endpoint request
-    a.li(11, _chip_dst(host0[0], host0[1]))
+    a.li(11, _chip_dst(host0[0], host0[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.label("host_wait")
     a.lw(12, 0xB8, 10)
     a.andi(12, 12, 1)
     a.beq(12, 0, "host_wait")
-    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_HOST0))
+    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_HOST0, XW, YW))
     a.sw(13, 0xC4, 10)
     a.label("host_rx_wait")
     a.lw(12, 0xB0, 10)
@@ -368,13 +370,13 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     a.sw(13, 0, 16)
     a.addi(16, 16, 4)
     # host 1 endpoint request
-    a.li(11, _chip_dst(host1[0], host1[1]))
+    a.li(11, _chip_dst(host1[0], host1[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.label("host1_wait")
     a.lw(12, 0xB8, 10)
     a.andi(12, 12, 1)
     a.beq(12, 0, "host1_wait")
-    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_HOST1))
+    a.li(13, _chip_req(src[0], src[1], CHIP_BODY_HOST1, XW, YW))
     a.sw(13, 0xC4, 10)
     a.label("host1_rx_wait")
     a.lw(12, 0xB0, 10)
@@ -390,7 +392,7 @@ def fw_chip_src(src=(2, 1), sink=(1, 1), dram=(0, 1), eth=(1, 0),
     return a
 
 
-def fw_chip_sink(src=(2, 1), sink=(1, 1)):
+def fw_chip_sink(src=(2, 1), sink=(1, 1), XW=4, YW=4):
     """Chip test sink tile BRISC (NoC0).
 
     Receives 4 flits into L1 words 3840..3843 and sends them back to the
@@ -410,7 +412,7 @@ def fw_chip_sink(src=(2, 1), sink=(1, 1)):
     a.addi(16, 16, 4)
     a.addi(17, 17, -1)
     a.bne(17, 0, "rx")
-    a.li(11, _chip_dst(src[0], src[1]))
+    a.li(11, _chip_dst(src[0], src[1], XW, YW))
     a.sw(11, 0xBC, 10)
     a.li(16, 3840 * 4)
     a.li(17, 4)
@@ -434,7 +436,7 @@ def fw_chip_sink(src=(2, 1), sink=(1, 1)):
     return a
 
 
-def fw_chip_src_n1(src=(2, 1), sink=(1, 1)):
+def fw_chip_src_n1(src=(2, 1), sink=(1, 1), XW=4, YW=4):
     """Chip test source tile NCRISC (NoC1).
 
     Sends 4 words from L1 words 4..7 to the sink tile, then receives the
@@ -442,7 +444,7 @@ def fw_chip_src_n1(src=(2, 1), sink=(1, 1)):
     """
     a = Asm()
     a.li(10, MMIO)
-    a.li(11, _chip_dst(sink[0], sink[1]))
+    a.li(11, _chip_dst(sink[0], sink[1], XW, YW))
     a.sw(11, 0xEC, 10)
     a.li(16, 4 * 4)
     a.li(17, 4)
@@ -478,7 +480,7 @@ def fw_chip_src_n1(src=(2, 1), sink=(1, 1)):
     return a
 
 
-def fw_chip_sink_n1(src=(2, 1), sink=(1, 1)):
+def fw_chip_sink_n1(src=(2, 1), sink=(1, 1), XW=4, YW=4):
     """Chip test sink tile NCRISC (NoC1).
 
     Receives 4 flits into L1 words 3844..3847 and sends them back to the
@@ -498,7 +500,7 @@ def fw_chip_sink_n1(src=(2, 1), sink=(1, 1)):
     a.addi(16, 16, 4)
     a.addi(17, 17, -1)
     a.bne(17, 0, "rx")
-    a.li(11, _chip_dst(src[0], src[1]))
+    a.li(11, _chip_dst(src[0], src[1], XW, YW))
     a.sw(11, 0xEC, 10)
     a.li(16, 3844 * 4)
     a.li(17, 4)
@@ -725,6 +727,17 @@ def main():
             "chip16_sink_n1": fw_chip_sink_n1(src=(14, 14), sink=(1, 1)),
             "chip16_host_rx": fw_chip_host_rx(),
             "chip16_idle": fw_chip_idle(),
+            # 17x12 cell grid (14x10 tiles, full Blackhole die tile count,
+            # 5-bit X coordinates): source (14,10), sink (1,1),
+            # DRAM (0,10), ETH (14,0), hosts (15,1) and (15,2)
+            "chipbh_src": fw_chip_src(src=(14, 10), sink=(1, 1), dram=(0, 10),
+                                      eth=(14, 0), host0=(15, 1), host1=(15, 2),
+                                      XW=5, YW=4),
+            "chipbh_sink": fw_chip_sink(src=(14, 10), sink=(1, 1), XW=5, YW=4),
+            "chipbh_src_n1": fw_chip_src_n1(src=(14, 10), sink=(1, 1), XW=5, YW=4),
+            "chipbh_sink_n1": fw_chip_sink_n1(src=(14, 10), sink=(1, 1), XW=5, YW=4),
+            "chipbh_host_rx": fw_chip_host_rx(),
+            "chipbh_idle": fw_chip_idle(),
         }
         for name, asm in chip_progs.items():
             n = asm.write_hex(os.path.join(out, f"{name}.hex"))

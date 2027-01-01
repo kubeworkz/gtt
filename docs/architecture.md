@@ -94,14 +94,22 @@ torus (`GRID_X=2`, `GRID_Y=2`). Router coordinates are 4 bits per axis
 | Tensix tile | x=1..2, y=1..2 | full `tensix_tile`, NoC0 + NoC1 |
 | DRAM core | x=0, y=1..2 | NoC0 endpoint stores flits into a local memory |
 | Ethernet core | x=1..2, y=0 | NoC0 endpoint counts flits and keeps the last payload |
-| big RISC-V host 0/1 | x=3, y=1/2 | 64-bit memory request port + cache hierarchy + NoC0 receive endpoint |
+| big RISC-V hosts | free perimeter cells | 64-bit memory request port + cache hierarchy + NoC0 receive endpoint |
 | empty | corners and other cells | two pass-through routers (NoC0, NoC1) |
 
 Peripheral endpoints attach to the NoC0 local port of their cell; NoC1
-passes through the cell's router pair. The full Blackhole chip has 16 big
-RISC-V hosts in four clusters of four; this start grid has two hosts.
+passes through the cell's router pair. `NHOSTS` selects how many big RISC-V
+hosts are active (default 2). Host slots fill free perimeter cells in this
+order: east edge `y=1..GRID_Y`, bottom row `x=GRID_X+1..0`, then top corners
+`(0,0)` and `(GRID_X+1,0)`. Host 0 is at `(GRID_X+1,1)` and host 1 is at
+`(GRID_X+1,2)`. With `NHOSTS=16` on the 8x8 or larger cell grid, the hosts
+form four clusters of four, matching the full Blackhole chip host count.
+The clean-room hosts are models, not full RV64 cores.
 
-`big_riscv_host` is a model, not a full RV64 core. It handles 64-bit
+`GRID_EXTRA_X` adds empty cell columns on the east edge. With
+`GRID_EXTRA_X=1`, `GRID_X=14`, `GRID_Y=10`, `XW=5`, `YW=4`, the grid is
+17x12 cells with 140 Tensix tiles, matching the full Blackhole die tile
+count. `big_riscv_host` is a model, not a full RV64 core. It handles 64-bit
 memory requests (`ifetch`, read, write) through four cache levels sized
 from the slides:
 
@@ -145,15 +153,24 @@ coordinates. `tb/tb_chip14x14.v` runs the checks on a 14x14 torus cell
 grid (`GRID_X=12`, `GRID_Y=12`, 144 tiles) with the `chip14_*` firmware.
 `tb/tb_chip16x16.v` runs the checks on the largest 4-bit grid, 16x16 torus
 cells (`GRID_X=14`, `GRID_Y=14`, 196 tiles), with the `chip16_*` firmware.
+`tb/tb_chip_blackhole.v` runs the checks on the full Blackhole die tile
+count: 14x10 tiles (140 tiles) on a 17x12 cell torus (`GRID_X=14`,
+`GRID_Y=10`, `GRID_EXTRA_X=1`, `XW=5`, `YW=4`), with the `chipbh_*`
+firmware. The extra cell column is empty, and the tile count and 17x12
+cell grid match the full Blackhole die layout. This is still a clean-room
+model, not Blackhole RTL.
 `tb/tb_chip8x8_traffic.v` runs a many-to-many traffic test on the 8x8 cell
-grid (6x6 tiles): every tile BRISC runs `chip8_traffic.hex`, sends a 2-flit
-packet to all 35 other tiles, and stores received flits in L1 words
-3840..3909. The test checks all 36 tiles for lost, reordered, duplicate or
-self packets (1260 packets, 2520 flits in total). `tb/tb_chip8x8_boot.v` runs
-a boot and reset test on the same grid: all 36 tiles run `chip8_boot.hex` and
-write a unique signature, both hosts use their caches, then a second reset
-checks that tile stage/scratch/L1 signature and host cache, response and NoC
-state clear, all tiles reboot, and host backing memory is kept.
+grid (6x6 tiles, 16 hosts in four clusters of four): every tile BRISC runs
+`chip8_traffic.hex`, sends a 2-flit packet to all 35 other tiles, and stores
+received flits in L1 words 3840..3909. The test checks all 36 tiles for lost,
+reordered, duplicate or self packets (1260 packets, 2520 flits in total).
+After the tile traffic, hosts 0..7 send one request flit each to hosts
+8..15 and the test checks the 8 replies and all 16 host receive states.
+`tb/tb_chip8x8_boot.v` runs a boot and reset test on the same grid: all 36
+tiles run `chip8_boot.hex` and write a unique signature, all 16 hosts use
+their caches, then a second reset checks that tile stage/scratch/L1
+signature and all host cache, response and NoC state clear, all tiles reboot,
+and all host backing memory is kept.
 
 ## Datapath details
 

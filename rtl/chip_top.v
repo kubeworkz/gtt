@@ -1,12 +1,17 @@
 // chip_top.v - clean-room scaled model of the Blackhole chip grid.
 //
-// Small start grid (GRID_X x GRID_Y Tensix tiles, default 2x2) laid out on
-// a (GRID_X+2) x (GRID_Y+2) torus of XW/YW-bit router cells (default 4-bit
-// coordinates, up to 16x16 cells):
+// Grid of GRID_X x GRID_Y Tensix tiles (default 2x2) laid out on a
+// (GRID_X+2+GRID_EXTRA_X) x (GRID_Y+2) torus of XW/YW-bit router cells
+// (default 4-bit coordinates, up to 16x16 cells). GRID_EXTRA_X adds empty
+// cell columns on the east edge (use 1 with GRID_X=14, GRID_Y=10, XW=5, YW=4
+// for the 17x12 cell Blackhole die layout with 140 tiles):
 //   - Tensix tiles in the middle (x = 1..GRID_X, y = 1..GRID_Y)
 //   - DRAM cores on the west edge (x = 0, one per tile row)
 //   - Ethernet cores on the north edge (y = 0, one per tile column)
-//   - big RISC-V hosts on the east edge: host 0 at y = 1, host 1 at y = 2
+//   - up to NHOSTS big RISC-V hosts on free perimeter cells, in order:
+//     east edge y=1..GRID_Y, bottom row x=GRID_X+1..0, then top
+//     corners (0,0) and (GRID_X+1,0). Host 0 is at (GRID_X+1,1) and
+//     host 1 is at (GRID_X+1,2). NHOSTS=16 gives four clusters of four.
 //   - all other cells are pass-through router nodes
 // Both NoC0 and NoC1 route tile-to-tile across the torus. Peripheral
 // endpoints attach to the NoC0 local port of their cell; NoC1 passes
@@ -20,52 +25,72 @@ module chip_top #(
     parameter MEM_MACRO  = 0,
     parameter GRID_X     = 2,
     parameter GRID_Y     = 2,
+    parameter GRID_EXTRA_X = 0,
+    parameter NHOSTS     = 2,
     parameter XW         = 4,
     parameter YW         = 4
 ) (
     input  wire                 clk,
     input  wire                 rst,
-    // host model memory request ports: host 0 and host 1
-    input  wire [1:0]           host_req_valid,
-    output wire [1:0]           host_req_ready,
-    input  wire [1:0]           host_req_ifetch,
-    input  wire [1:0]           host_req_we,
-    input  wire [2*64-1:0]      host_req_addr,
-    input  wire [2*64-1:0]      host_req_wdata,
-    output wire [1:0]           host_rsp_valid,
-    output wire [2*64-1:0]      host_rsp_rdata,
-    // host model packet transmit ports: host 0 and host 1
-    input  wire [1:0]           host_noc_tx_valid,
-    output wire [1:0]           host_noc_tx_ready,
-    input  wire [2*(XW+YW)-1:0] host_noc_tx_dst,
-    input  wire [2*32-1:0]      host_noc_tx_payload,
-    input  wire [1:0]           host_noc_tx_last
+    // host model memory request ports: NHOSTS hosts
+    input  wire [NHOSTS-1:0]         host_req_valid,
+    output wire [NHOSTS-1:0]         host_req_ready,
+    input  wire [NHOSTS-1:0]         host_req_ifetch,
+    input  wire [NHOSTS-1:0]         host_req_we,
+    input  wire [NHOSTS*64-1:0]      host_req_addr,
+    input  wire [NHOSTS*64-1:0]      host_req_wdata,
+    output wire [NHOSTS-1:0]         host_rsp_valid,
+    output wire [NHOSTS*64-1:0]      host_rsp_rdata,
+    // host model packet transmit ports: NHOSTS hosts
+    input  wire [NHOSTS-1:0]         host_noc_tx_valid,
+    output wire [NHOSTS-1:0]         host_noc_tx_ready,
+    input  wire [NHOSTS*(XW+YW)-1:0] host_noc_tx_dst,
+    input  wire [NHOSTS*32-1:0]      host_noc_tx_payload,
+    input  wire [NHOSTS-1:0]         host_noc_tx_last
 );
     localparam FLIT_W = 34 + XW + YW;
-    localparam GW     = GRID_X + 2;
+    localparam GW     = GRID_X + 2 + GRID_EXTRA_X;
     localparam GH     = GRID_Y + 2;
 
     localparam KIND_EMPTY = 0;
     localparam KIND_TILE  = 1;
     localparam KIND_DRAM  = 2;
     localparam KIND_ETH   = 3;
-    localparam KIND_HOST0 = 4;
-    localparam KIND_HOST1 = 5;
+    localparam KIND_HOST  = 4;
+
+    // Host slot for a free perimeter cell, or -1 if the cell is not in the
+    // host perimeter list. Slots 0..NHOSTS-1 become host instances.
+    function integer host_slot;
+        input integer x;
+        input integer y;
+        begin
+            if ((x == GRID_X + 1) && (y >= 1) && (y <= GRID_Y))
+                host_slot = y - 1;
+            else if ((y == GRID_Y + 1) && (x >= 0) && (x <= GRID_X + 1))
+                host_slot = GRID_Y + (GRID_X + 1 - x);
+            else if ((x == 0) && (y == 0))
+                host_slot = GRID_Y + GRID_X + 2;
+            else if ((x == GRID_X + 1) && (y == 0))
+                host_slot = GRID_Y + GRID_X + 3;
+            else
+                host_slot = -1;
+        end
+    endfunction
 
     function integer cell_kind;
         input integer x;
         input integer y;
+        integer hs;
         begin
+            hs = host_slot(x, y);
             if ((x >= 1) && (x <= GRID_X) && (y >= 1) && (y <= GRID_Y))
                 cell_kind = KIND_TILE;
             else if ((x == 0) && (y >= 1) && (y <= GRID_Y))
                 cell_kind = KIND_DRAM;
             else if ((y == 0) && (x >= 1) && (x <= GRID_X))
                 cell_kind = KIND_ETH;
-            else if ((x == GW-1) && (y == 1))
-                cell_kind = KIND_HOST0;
-            else if ((x == GW-1) && (y == 2))
-                cell_kind = KIND_HOST1;
+            else if ((hs >= 0) && (hs < NHOSTS))
+                cell_kind = KIND_HOST;
             else
                 cell_kind = KIND_EMPTY;
         end
@@ -128,6 +153,7 @@ module chip_top #(
             for (gx = 0; gx < GW; gx = gx + 1) begin : g_col
                 localparam integer CID  = gy * GW + gx;
                 localparam integer KIND = cell_kind(gx, gy);
+                localparam integer HIDX = (KIND == KIND_HOST) ? host_slot(gx, gy) : 0;
 
                 if (KIND == KIND_TILE) begin : g_tile
                     tensix_tile #(
@@ -194,8 +220,7 @@ module chip_top #(
                             .noc_tx_valid(ep_tx_valid), .noc_tx_flit(ep_tx_flit),
                             .noc_tx_ready(ep_tx_ready)
                         );
-                    end else if ((KIND == KIND_HOST0) || (KIND == KIND_HOST1)) begin : g_host
-                        localparam integer HIDX = (KIND == KIND_HOST0) ? 0 : 1;
+                    end else if (KIND == KIND_HOST) begin : g_host
                         big_riscv_host #(.ADDR_W(64), .XW(XW), .YW(YW)) u_host (
                             .clk(clk), .rst(rst),
                             .req_valid(host_req_valid[HIDX]),

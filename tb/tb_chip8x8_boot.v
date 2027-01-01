@@ -1,13 +1,14 @@
 // tb_chip8x8_boot.v - full-chip boot and reset test on an 8x8 torus cell
-// grid (6x6 = 36 Tensix tiles, 4-bit NoC coordinates, both big hosts).
+// grid (6x6 = 36 Tensix tiles, 16 big RISC-V hosts in four clusters of
+// four, 4-bit NoC coordinates).
 //
 // Every tile BRISC runs chip8_boot.hex. The test checks:
 //   - first reset: all tiles boot, write a unique signature to L1 and set
-//     STAGE bit 0; both hosts read/write through their cache hierarchy
+//     STAGE bit 0; all 16 hosts read/write through their cache hierarchy
 //   - second reset held: all tiles clear STAGE, SCRATCH and the L1 signature;
-//     both hosts clear cache hit/miss counters, response state and NoC state
+//     all 16 hosts clear cache hit/miss counters, response state and NoC state
 //   - after second reset: all tiles boot again and rewrite the L1 signature;
-//     both hosts use clean cache counters/tags and keep backing memory data
+//     all 16 hosts use clean cache counters/tags and keep backing memory data
 `timescale 1ns/1ps
 module tb_chip8x8_boot;
     localparam TILE = 8;
@@ -15,8 +16,10 @@ module tb_chip8x8_boot;
     localparam SFPU_LANES = 8;
     localparam GRID_X = 6;
     localparam GRID_Y = 6;
+    localparam NHOSTS = 16;
     localparam NUM_TILES = GRID_X * GRID_Y;
     localparam MAX_BOOT_CYCLES = 10000;
+    localparam HSTATE_W = 10 * 32;
     localparam XW = 4;
     localparam YW = 4;
 
@@ -24,24 +27,25 @@ module tb_chip8x8_boot;
     reg rst = 1'b1;
     always #5 clk = ~clk;
 
-    reg  [1:0]      host_req_valid;
-    wire [1:0]      host_req_ready;
-    reg  [1:0]      host_req_ifetch;
-    reg  [1:0]      host_req_we;
-    reg  [127:0]    host_req_addr;
-    reg  [127:0]    host_req_wdata;
-    wire [1:0]      host_rsp_valid;
-    wire [127:0]    host_rsp_rdata;
-    reg  [1:0]      host_noc_tx_valid;
-    wire [1:0]      host_noc_tx_ready;
-    reg  [15:0]     host_noc_tx_dst;
-    reg  [63:0]     host_noc_tx_payload;
-    reg  [1:0]      host_noc_tx_last;
+    reg  [NHOSTS-1:0]      host_req_valid;
+    wire [NHOSTS-1:0]      host_req_ready;
+    reg  [NHOSTS-1:0]      host_req_ifetch;
+    reg  [NHOSTS-1:0]      host_req_we;
+    reg  [NHOSTS*64-1:0]   host_req_addr;
+    reg  [NHOSTS*64-1:0]   host_req_wdata;
+    wire [NHOSTS-1:0]      host_rsp_valid;
+    wire [NHOSTS*64-1:0]   host_rsp_rdata;
+    reg  [NHOSTS-1:0]      host_noc_tx_valid;
+    wire [NHOSTS-1:0]      host_noc_tx_ready;
+    reg  [NHOSTS*(XW+YW)-1:0] host_noc_tx_dst;
+    reg  [NHOSTS*32-1:0]   host_noc_tx_payload;
+    reg  [NHOSTS-1:0]      host_noc_tx_last;
 
     chip_top #(
         .TILE(TILE), .FPU_LANES(FPU_LANES), .SFPU_LANES(SFPU_LANES),
         .L1_AW(12), .BANK_AW(10), .MEM_MACRO(0),
-        .GRID_X(GRID_X), .GRID_Y(GRID_Y), .XW(XW), .YW(YW)
+        .GRID_X(GRID_X), .GRID_Y(GRID_Y), .NHOSTS(NHOSTS),
+        .XW(XW), .YW(YW)
     ) dut (
         .clk(clk), .rst(rst),
         .host_req_valid(host_req_valid), .host_req_ready(host_req_ready),
@@ -55,6 +59,34 @@ module tb_chip8x8_boot;
         .host_noc_tx_last(host_noc_tx_last)
     );
 
+    // Host slot placement matches chip_top: east edge, bottom row, then
+    // top corners. This gives four clusters of four hosts.
+    function integer host_slot_x;
+        input integer s;
+        begin
+            if (s < GRID_Y)
+                host_slot_x = GRID_X + 1;
+            else if (s < GRID_Y + GRID_X + 2)
+                host_slot_x = GRID_X + 1 - (s - GRID_Y);
+            else if (s == GRID_Y + GRID_X + 2)
+                host_slot_x = 0;
+            else
+                host_slot_x = GRID_X + 1;
+        end
+    endfunction
+
+    function integer host_slot_y;
+        input integer s;
+        begin
+            if (s < GRID_Y)
+                host_slot_y = s + 1;
+            else if (s < GRID_Y + GRID_X + 2)
+                host_slot_y = GRID_Y + 1;
+            else
+                host_slot_y = 0;
+        end
+    endfunction
+
     wire [NUM_TILES-1:0] tile_booted;
     wire [NUM_TILES*5-1:0] tile_stage;
     wire [NUM_TILES*32-1:0] tile_scratch;
@@ -62,30 +94,26 @@ module tb_chip8x8_boot;
     reg clear_boot_sig = 1'b0;
 
     // Host model status buses for reset checks.
-    wire [10*32-1:0] h0_state = {
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1i_hits,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1i_misses,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.noc_rx_count,
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.noc_last_payload
-    };
-    wire [10*32-1:0] h1_state = {
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1i_hits,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1i_misses,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.noc_rx_count,
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.noc_last_payload
-    };
+    wire [NHOSTS*HSTATE_W-1:0] host_state;
+    genvar hs;
+    generate
+        for (hs = 0; hs < NHOSTS; hs = hs + 1) begin : g_host_state
+            localparam integer HX = host_slot_x(hs);
+            localparam integer HY = host_slot_y(hs);
+            assign host_state[hs*HSTATE_W +: HSTATE_W] = {
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l1i_hits,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l1i_misses,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l1d_hits,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l1d_misses,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l2_hits,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l2_misses,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l3_hits,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.l3_misses,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.noc_rx_count,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.noc_last_payload
+            };
+        end
+    endgenerate
 
     // ------------------------------------------------------- firmware, L1 preload
     genvar igy, igx;
@@ -127,15 +155,30 @@ module tb_chip8x8_boot;
         end
     endgenerate
 
+    // Host backing memory preload. This memory is not cleared by reset.
+    generate
+        for (hs = 0; hs < NHOSTS; hs = hs + 1) begin : g_host_mem
+            localparam integer HX = host_slot_x(hs);
+            localparam integer HY = host_slot_y(hs);
+            localparam integer HID = hs;
+            initial begin
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.backing_mem[0] =
+                    64'hA000_0000_0000_0000 | HID;
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.backing_mem[8] =
+                    64'hB000_0000_0000_0000 | HID;
+            end
+        end
+    endgenerate
+
     integer errors;
     integer timeout;
-    integer i;
+    integer h;
     reg [63:0] rd;
     localparam [31:0] BOOT_MAGIC = 32'hB007_A000;
 
     // ------------------------------------------------------- host access task
     task automatic host_access;
-        input integer h;
+        input integer h_idx;
         input         ifetch;
         input         we;
         input [63:0]  addr;
@@ -144,27 +187,27 @@ module tb_chip8x8_boot;
         integer t;
         begin
             @(negedge clk);
-            host_req_valid[h] = 1'b1;
-            host_req_ifetch[h] = ifetch;
-            host_req_we[h] = we;
-            host_req_addr[h*64 +: 64] = addr;
-            host_req_wdata[h*64 +: 64] = wdata;
+            host_req_valid[h_idx] = 1'b1;
+            host_req_ifetch[h_idx] = ifetch;
+            host_req_we[h_idx] = we;
+            host_req_addr[h_idx*64 +: 64] = addr;
+            host_req_wdata[h_idx*64 +: 64] = wdata;
             @(posedge clk);
-            while (!host_req_ready[h])
+            while (!host_req_ready[h_idx])
                 @(posedge clk);
             @(negedge clk);
-            host_req_valid[h] = 1'b0;
+            host_req_valid[h_idx] = 1'b0;
             t = 0;
-            while (!host_rsp_valid[h] && (t < 2000)) begin
+            while (!host_rsp_valid[h_idx] && (t < 2000)) begin
                 @(negedge clk);
                 t = t + 1;
             end
             if (t >= 2000) begin
                 errors = errors + 1;
-                $display("FAIL: host %0d request timeout addr=%h", h, addr);
+                $display("FAIL: host %0d request timeout addr=%h", h_idx, addr);
                 rdata = 64'd0;
             end else begin
-                rdata = host_rsp_rdata[h*64 +: 64];
+                rdata = host_rsp_rdata[h_idx*64 +: 64];
             end
             @(posedge clk);
         end
@@ -203,59 +246,43 @@ module tb_chip8x8_boot;
     endtask
 
     task automatic check_host_reset_state;
-        input integer h;
-        integer e;
+        input integer h_idx;
+        reg [HSTATE_W-1:0] st;
         begin
-            e = errors;
-            if (h == 0) begin
-                if ((h0_state !== 0) || host_rsp_valid[0] || (host_rsp_rdata[63:0] !== 64'd0)) begin
-                    $display("FAIL: host 0 reset state not clear: state=%h rsp_valid=%b rsp_rdata=%h",
-                             h0_state, host_rsp_valid[0], host_rsp_rdata[63:0]);
-                    errors = errors + 1;
-                end
-            end else begin
-                if ((h1_state !== 0) || host_rsp_valid[1] || (host_rsp_rdata[127:64] !== 64'd0)) begin
-                    $display("FAIL: host 1 reset state not clear: state=%h rsp_valid=%b rsp_rdata=%h",
-                             h1_state, host_rsp_valid[1], host_rsp_rdata[127:64]);
-                    errors = errors + 1;
-                end
+            st = host_state[h_idx*HSTATE_W +: HSTATE_W];
+            if ((st !== 0) || host_rsp_valid[h_idx] ||
+                (host_rsp_rdata[h_idx*64 +: 64] !== 64'd0)) begin
+                $display("FAIL: host %0d reset state not clear: state=%h rsp_valid=%b rsp_rdata=%h",
+                         h_idx, st, host_rsp_valid[h_idx],
+                         host_rsp_rdata[h_idx*64 +: 64]);
+                errors = errors + 1;
             end
-            if (errors == e)
-                $display("PASS: host %0d reset cleared cache counters, response state and NoC state", h);
         end
     endtask
 
     initial begin
         errors = 0;
-        host_req_valid = 2'b00;
-        host_req_ifetch = 2'b00;
-        host_req_we = 2'b00;
-        host_req_addr = 128'd0;
-        host_req_wdata = 128'd0;
-        host_noc_tx_valid = 2'b00;
-        host_noc_tx_dst = 16'd0;
-        host_noc_tx_payload = 64'd0;
-        host_noc_tx_last = 2'b00;
+        host_req_valid = {NHOSTS{1'b0}};
+        host_req_ifetch = {NHOSTS{1'b0}};
+        host_req_we = {NHOSTS{1'b0}};
+        host_req_addr = {NHOSTS*64{1'b0}};
+        host_req_wdata = {NHOSTS*64{1'b0}};
+        host_noc_tx_valid = {NHOSTS{1'b0}};
+        host_noc_tx_dst = {NHOSTS*(XW+YW){1'b0}};
+        host_noc_tx_payload = {NHOSTS*32{1'b0}};
+        host_noc_tx_last = {NHOSTS{1'b0}};
 
-        // Host backing memory preload. This memory is not cleared by reset.
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.backing_mem[0] =
-            64'h0123_4567_89AB_CDEF;
-        dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.backing_mem[8] =
-            64'h1111_2222_3333_4444;
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.backing_mem[0] =
-            64'hFEDC_BA98_7654_3210;
-        dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.backing_mem[1] =
-            64'h2222_3333_4444_5555;
-
-        // Sizing check: the cell grid must fit the XW/YW-bit NoC coordinates.
+        // Sizing check: the cell grid must fit the XW/YW-bit NoC coordinates
+        // and have room for 16 hosts on the perimeter.
         if ((GRID_X < 2) || (GRID_Y < 2) ||
-            ((GRID_X + 2) > (1 << XW)) || ((GRID_Y + 2) > (1 << YW))) begin
-            $display("FAIL: tb_chip8x8_boot grid sizing: %0d x %0d tiles on %0d x %0d cells",
-                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2);
+            ((GRID_X + 2) > (1 << XW)) || ((GRID_Y + 2) > (1 << YW)) ||
+            ((GRID_X + GRID_Y + 4) < NHOSTS)) begin
+            $display("FAIL: tb_chip8x8_boot grid sizing: %0d x %0d tiles on %0d x %0d cells, %0d hosts",
+                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2, NHOSTS);
             $finish;
         end else begin
-            $display("PASS: tb_chip8x8_boot grid sizing: %0d x %0d tiles on %0d x %0d cells fit %0d/%0d-bit NoC coordinates",
-                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2, XW, YW);
+            $display("PASS: tb_chip8x8_boot grid sizing: %0d x %0d tiles on %0d x %0d cells fit %0d/%0d-bit NoC coordinates, %0d hosts in four clusters of four",
+                     GRID_X, GRID_Y, GRID_X + 2, GRID_Y + 2, XW, YW, NHOSTS);
         end
 
         // ------------------------------------------- initial reset
@@ -264,8 +291,15 @@ module tb_chip8x8_boot;
             errors = errors + 1;
             $display("FAIL: initial reset did not clear tile stage/scratch");
         end
-        check_host_reset_state(0);
-        check_host_reset_state(1);
+        begin : init_host_check
+            integer e;
+            e = errors;
+            for (h = 0; h < NHOSTS; h = h + 1)
+                check_host_reset_state(h);
+            if (errors == e)
+                $display("PASS: initial reset cleared cache counters, response state and NoC state in all %0d hosts",
+                         NHOSTS);
+        end
 
         // ------------------------------------------- first boot
         @(negedge clk);
@@ -284,82 +318,47 @@ module tb_chip8x8_boot;
             check_tile_boot(1);
         end
 
-        // Both hosts use their memory port and cache hierarchy after boot.
+        // All 16 hosts use their memory port and cache hierarchy after boot.
         begin : host_boot_phase
             integer e;
+            reg [HSTATE_W-1:0] st;
             e = errors;
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
-            if (rd !== 64'h0123_4567_89AB_CDEF) begin
-                errors = errors + 1;
-                $display("FAIL: host0 first read got %h", rd);
-            end
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
-            if (rd !== 64'h0123_4567_89AB_CDEF) begin
-                errors = errors + 1;
-                $display("FAIL: host0 second read got %h", rd);
-            end
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
-            if (rd !== 64'h1111_2222_3333_4444) begin
-                errors = errors + 1;
-                $display("FAIL: host0 line 0x40 first read got %h", rd);
-            end
-            host_access(0, 1'b0, 1'b1, 64'h0000_0000_0000_0040,
-                        64'hAAAA_BBBB_CCCC_DDDD, rd);
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
-            if (rd !== 64'hAAAA_BBBB_CCCC_DDDD) begin
-                errors = errors + 1;
-                $display("FAIL: host0 line 0x40 after write got %h", rd);
-            end
-            if ((dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits   !== 32'd1) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses !== 32'd3) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits    !== 32'd0) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses  !== 32'd3) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits    !== 32'd0) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses  !== 32'd3)) begin
-                errors = errors + 1;
-                $display("FAIL: host0 cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses);
-            end
-
-            host_access(1, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
-            if (rd !== 64'hFEDC_BA98_7654_3210) begin
-                errors = errors + 1;
-                $display("FAIL: host1 first read got %h", rd);
-            end
-            host_access(1, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
-            if (rd !== 64'hFEDC_BA98_7654_3210) begin
-                errors = errors + 1;
-                $display("FAIL: host1 second read got %h", rd);
-            end
-            host_access(1, 1'b0, 1'b1, 64'h0000_0000_0000_0008,
-                        64'h5555_6666_7777_8888, rd);
-            host_access(1, 1'b0, 1'b0, 64'h0000_0000_0000_0008, 64'd0, rd);
-            if (rd !== 64'h5555_6666_7777_8888) begin
-                errors = errors + 1;
-                $display("FAIL: host1 write/read got %h", rd);
-            end
-            if ((dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits   !== 32'd1) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses !== 32'd2) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits    !== 32'd0) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses  !== 32'd2) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits    !== 32'd0) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses  !== 32'd2)) begin
-                errors = errors + 1;
-                $display("FAIL: host1 cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses);
+            for (h = 0; h < NHOSTS; h = h + 1) begin
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
+                if (rd !== (64'hA000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d first read got %h", h, rd);
+                end
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0000, 64'd0, rd);
+                if (rd !== (64'hA000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d second read got %h", h, rd);
+                end
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
+                if (rd !== (64'hB000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d line 0x40 first read got %h", h, rd);
+                end
+                host_access(h, 1'b0, 1'b1, 64'h0000_0000_0000_0040,
+                            64'hC000_0000_0000_0000 | h, rd);
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
+                if (rd !== (64'hC000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d line 0x40 after write got %h", h, rd);
+                end
+                st = host_state[h*HSTATE_W +: HSTATE_W];
+                if ((st[255:224] !== 32'd1) || (st[223:192] !== 32'd3) ||
+                    (st[191:160] !== 32'd0) || (st[159:128] !== 32'd3) ||
+                    (st[127:96]  !== 32'd0) || (st[95:64]   !== 32'd3)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
+                             h, st[255:224], st[223:192], st[191:160],
+                             st[159:128], st[127:96], st[95:64]);
+                end
             end
             if (errors == e)
-                $display("PASS: both hosts passed memory and cache boot checks after first reset");
+                $display("PASS: all %0d hosts passed memory and cache boot checks after first reset",
+                         NHOSTS);
         end
 
         // ------------------------------------------- second reset
@@ -376,8 +375,15 @@ module tb_chip8x8_boot;
             $display("PASS: second reset cleared stage, scratch and boot signature in all %0d tiles",
                      NUM_TILES);
         end
-        check_host_reset_state(0);
-        check_host_reset_state(1);
+        begin : reset_host_check
+            integer e;
+            e = errors;
+            for (h = 0; h < NHOSTS; h = h + 1)
+                check_host_reset_state(h);
+            if (errors == e)
+                $display("PASS: second reset cleared cache counters, response state and NoC state in all %0d hosts",
+                         NHOSTS);
+        end
 
         // ------------------------------------------- second boot after reset
         @(negedge clk);
@@ -399,57 +405,34 @@ module tb_chip8x8_boot;
 
         begin : host_reboot_phase
             integer e;
+            reg [HSTATE_W-1:0] st;
             e = errors;
             // Cache tags and counters were cleared by reset, but backing memory
             // keeps the values written in the first boot phase.
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
-            if (rd !== 64'hAAAA_BBBB_CCCC_DDDD) begin
-                errors = errors + 1;
-                $display("FAIL: host0 read after reset got %h", rd);
-            end
-            host_access(0, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
-            if (rd !== 64'hAAAA_BBBB_CCCC_DDDD) begin
-                errors = errors + 1;
-                $display("FAIL: host0 second read after reset got %h", rd);
-            end
-            if ((dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits   !== 32'd1) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses !== 32'd1) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits    !== 32'd0) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses  !== 32'd1) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits    !== 32'd0) ||
-                (dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses  !== 32'd1)) begin
-                errors = errors + 1;
-                $display("FAIL: host0 post-reset cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-                    dut.g_row[1].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses);
-            end
-
-            host_access(1, 1'b0, 1'b0, 64'h0000_0000_0000_0008, 64'd0, rd);
-            if (rd !== 64'h5555_6666_7777_8888) begin
-                errors = errors + 1;
-                $display("FAIL: host1 read after reset got %h", rd);
-            end
-            if ((dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits   !== 32'd0) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses !== 32'd1) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits    !== 32'd0) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses  !== 32'd1) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits    !== 32'd0) ||
-                (dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses  !== 32'd1)) begin
-                errors = errors + 1;
-                $display("FAIL: host1 post-reset cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l1d_misses,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l2_misses,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_hits,
-                    dut.g_row[2].g_col[GRID_X+1].g_node.g_host.u_host.l3_misses);
+            for (h = 0; h < NHOSTS; h = h + 1) begin
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
+                if (rd !== (64'hC000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d read after reset got %h", h, rd);
+                end
+                host_access(h, 1'b0, 1'b0, 64'h0000_0000_0000_0040, 64'd0, rd);
+                if (rd !== (64'hC000_0000_0000_0000 | h)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d second read after reset got %h", h, rd);
+                end
+                st = host_state[h*HSTATE_W +: HSTATE_W];
+                if ((st[255:224] !== 32'd1) || (st[223:192] !== 32'd1) ||
+                    (st[191:160] !== 32'd0) || (st[159:128] !== 32'd1) ||
+                    (st[127:96]  !== 32'd0) || (st[95:64]   !== 32'd1)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d post-reset cache counters l1d %0d/%0d l2 %0d/%0d l3 %0d/%0d",
+                             h, st[255:224], st[223:192], st[191:160],
+                             st[159:128], st[127:96], st[95:64]);
+                end
             end
             if (errors == e)
-                $display("PASS: both hosts rebooted with clean cache tags and preserved backing memory");
+                $display("PASS: all %0d hosts rebooted with clean cache tags and preserved backing memory",
+                         NHOSTS);
         end
 
         if (errors == 0)

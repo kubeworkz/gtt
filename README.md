@@ -86,14 +86,16 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
 - Tensix tiles sit in the middle and connect through both NoC0 and NoC1.
 - DRAM cores model a NoC0 endpoint with a small local memory.
 - Ethernet cores model a NoC0 endpoint with a receive counter.
-- Two big RISC-V host models sit on the east edge. Each has a 64-bit
-  memory request port and a cache hierarchy with the slide sizes:
-  L1 I-cache 32 KiB 2-way, L1 D-cache 32 KiB 4-way, L2 128 KiB 8-way,
-  L3 2 MiB 16-way, 64-byte lines. Cache data is abstracted by a coherent
-  backing memory; tags, valid bits, hits, misses and invalidations are
-  modelled. The hosts also have a NoC0 endpoint that can transmit and
-  receive packets. They are models, not full RV64 cores. The full
-  Blackhole chip has 16 big RISC-V hosts; this grid starts with two.
+- Big RISC-V host models sit on free perimeter cells. `NHOSTS` selects how
+  many are active (default 2; 16 on the 8x8 cell grid). Host 0 is at
+  `(GRID_X+1,1)` and host 1 is at `(GRID_X+1,2)`. With `NHOSTS=16` the hosts
+  form four clusters of four around the east and bottom edges. Each host
+  has a 64-bit memory request port and a cache hierarchy with the slide
+  sizes: L1 I-cache 32 KiB 2-way, L1 D-cache 32 KiB 4-way, L2 128 KiB
+  8-way, L3 2 MiB 16-way, 64-byte lines. Cache data is abstracted by a
+  coherent backing memory; tags, valid bits, hits, misses and invalidations
+  are modelled. The hosts also have a NoC0 endpoint that can transmit and
+  receive packets. They are models, not full RV64 cores.
 - Empty cells are pass-through router nodes. Peripheral cells attach to
   the NoC0 local port; NoC1 passes through them.
 - Peripheral NoC0 endpoints can send responses. A request payload is
@@ -118,13 +120,18 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   (`GRID_X=12`, `GRID_Y=12`, 144 Tensix tiles), with grid sizing checks.
 - `tb_chip16x16.v` runs the same checks on the largest 4-bit grid: 16x16
   torus cells (`GRID_X=14`, `GRID_Y=14`, 196 Tensix tiles).
+- `tb_chip_blackhole.v` runs the same checks on the full Blackhole die
+  tile count: 14x10 Tensix tiles (140 tiles) on a 17x12 cell torus
+  (`GRID_X=14`, `GRID_Y=10`, `GRID_EXTRA_X=1`) with 5-bit X and 4-bit Y
+  NoC coordinates. The tile count matches the full Blackhole die; it is
+  still a clean-room model, not Blackhole RTL.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | `rtl/tensix_tile.v` | tile top level |
-| `rtl/chip_top.v` | chip-level grid top (Tensix, DRAM, ETH, 2 hosts) |
+| `rtl/chip_top.v` | chip-level grid top (Tensix, DRAM, ETH, up to 16 hosts) |
 | `rtl/chip_node.v` | NoC node wrapper for DRAM/ETH/host/idle cells |
 | `rtl/dram_core.v`, `rtl/eth_core.v` | DRAM and Ethernet endpoint models |
 | `rtl/big_riscv_host.v`, `rtl/cache_level.v` | big RISC-V host and cache hierarchy models |
@@ -181,11 +188,12 @@ Testbenches:
 | `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
-| `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles) all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits |
-| `tb_chip8x8_boot.v` | 8x8 torus cell grid (6x6 tiles) boot and reset: all 36 tiles boot and write a signature, both hosts use their caches, then a second reset checks tile state and host cache/NoC state clear, all tiles reboot, and host backing memory is kept |
+| `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts): all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits; then hosts 0..7 send request flits to hosts 8..15 and check 8 replies |
+| `tb_chip8x8_boot.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts in four clusters of four) boot and reset: all 36 tiles boot and write a signature, all 16 hosts use their caches, then a second reset checks tile state and all host cache/NoC state clear, all tiles reboot, and all host backing memory is kept |
 | `tb_chip10x10.v` | 10x10 torus cell grid (8x8 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 | `tb_chip14x14.v` | 14x14 torus cell grid (12x12 tiles) with grid sizing checks and the same packet, endpoint and host checks |
 | `tb_chip16x16.v` | 16x16 torus cell grid (14x14 tiles, largest 4-bit grid) with grid sizing checks and the same packet, endpoint and host checks |
+| `tb_chip_blackhole.v` | 17x12 torus cell grid (14x10 tiles, 140 tiles, full Blackhole die tile count) with 5-bit X and 4-bit Y coordinates: grid sizing/tile-count checks and the same packet, endpoint and host checks |
 
 ## FPGA/ASIC synthesis and ASAP5 flow
 
