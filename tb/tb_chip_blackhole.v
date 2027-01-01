@@ -9,6 +9,9 @@
 //   - host 0 sends a 2-flit packet to tile (1,10) and host 1 sends a 2-flit
 //     packet to tile (14,1) on NoC0
 //   - host 0 and host 1 cache hierarchy checks
+//   - 16 big RISC-V hosts on the cell perimeter in four clusters of four:
+//     all 16 hosts read/write through their cache hierarchy, and hosts 0..7
+//     send request flits to hosts 8..15 that reply to the sender
 `timescale 1ns/1ps
 module tb_chip_blackhole;
     localparam TILE = 8;
@@ -17,6 +20,7 @@ module tb_chip_blackhole;
     localparam GRID_X = 14;
     localparam GRID_Y = 10;
     localparam GRID_EXTRA_X = 1;
+    localparam NHOSTS = 16;
     localparam XW = 5;
     localparam YW = 4;
     localparam RQ_W = XW + YW;
@@ -25,25 +29,25 @@ module tb_chip_blackhole;
     reg rst = 1'b1;
     always #5 clk = ~clk;
 
-    reg  [1:0]      host_req_valid;
-    wire [1:0]      host_req_ready;
-    reg  [1:0]      host_req_ifetch;
-    reg  [1:0]      host_req_we;
-    reg  [127:0]    host_req_addr;
-    reg  [127:0]    host_req_wdata;
-    wire [1:0]      host_rsp_valid;
-    wire [127:0]    host_rsp_rdata;
-    reg  [1:0]      host_noc_tx_valid;
-    wire [1:0]      host_noc_tx_ready;
-    reg  [2*(XW+YW)-1:0] host_noc_tx_dst;
-    reg  [63:0]     host_noc_tx_payload;
-    reg  [1:0]      host_noc_tx_last;
+    reg  [NHOSTS-1:0]      host_req_valid;
+    wire [NHOSTS-1:0]      host_req_ready;
+    reg  [NHOSTS-1:0]      host_req_ifetch;
+    reg  [NHOSTS-1:0]      host_req_we;
+    reg  [NHOSTS*64-1:0]   host_req_addr;
+    reg  [NHOSTS*64-1:0]   host_req_wdata;
+    wire [NHOSTS-1:0]      host_rsp_valid;
+    wire [NHOSTS*64-1:0]   host_rsp_rdata;
+    reg  [NHOSTS-1:0]      host_noc_tx_valid;
+    wire [NHOSTS-1:0]      host_noc_tx_ready;
+    reg  [NHOSTS*RQ_W-1:0] host_noc_tx_dst;
+    reg  [NHOSTS*32-1:0]   host_noc_tx_payload;
+    reg  [NHOSTS-1:0]      host_noc_tx_last;
 
     chip_top #(
         .TILE(TILE), .FPU_LANES(FPU_LANES), .SFPU_LANES(SFPU_LANES),
         .L1_AW(12), .BANK_AW(10), .MEM_MACRO(0),
         .GRID_X(GRID_X), .GRID_Y(GRID_Y), .GRID_EXTRA_X(GRID_EXTRA_X),
-        .XW(XW), .YW(YW)
+        .NHOSTS(NHOSTS), .XW(XW), .YW(YW)
     ) dut (
         .clk(clk), .rst(rst),
         .host_req_valid(host_req_valid), .host_req_ready(host_req_ready),
@@ -190,6 +194,51 @@ module tb_chip_blackhole;
         end
     endfunction
 
+    // Host slot placement matches chip_top: east edge, bottom row, then
+    // top corners. This gives four clusters of four hosts.
+    function integer host_slot_x;
+        input integer s;
+        begin
+            if (s < GRID_Y)
+                host_slot_x = GRID_X + 1;
+            else if (s < GRID_Y + GRID_X + 2)
+                host_slot_x = GRID_X + 1 - (s - GRID_Y);
+            else if (s == GRID_Y + GRID_X + 2)
+                host_slot_x = 0;
+            else
+                host_slot_x = GRID_X + 1;
+        end
+    endfunction
+
+    function integer host_slot_y;
+        input integer s;
+        begin
+            if (s < GRID_Y)
+                host_slot_y = s + 1;
+            else if (s < GRID_Y + GRID_X + 2)
+                host_slot_y = GRID_Y + 1;
+            else
+                host_slot_y = 0;
+        end
+    endfunction
+
+    wire [NHOSTS*64-1:0] host_rx_state;
+    genvar hs;
+    generate
+        for (hs = 0; hs < NHOSTS; hs = hs + 1) begin : g_host_chk
+            localparam integer HX = host_slot_x(hs);
+            localparam integer HY = host_slot_y(hs);
+            assign host_rx_state[hs*64 +: 64] = {
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.noc_rx_count,
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.noc_last_payload
+            };
+            initial begin
+                dut.g_row[HY].g_col[HX].g_node.g_host.u_host.backing_mem[128] =
+                    64'hD00D_0000_0000_0000 | hs;
+            end
+        end
+    endgenerate
+
     // ------------------------------------------------------- host access
     integer errors;
     task automatic host_access;
@@ -247,7 +296,8 @@ module tb_chip_blackhole;
         end
     endtask
 
-    integer i, k, timeout;
+    integer i, k, timeout, hcl;
+    reg [31:0] base_count [0:NHOSTS-1];
     reg [63:0] rd;
     reg [31:0] payload [0:3];
     reg [31:0] payload1 [0:3];
@@ -260,26 +310,27 @@ module tb_chip_blackhole;
         if ((GRID_X < 2) || (GRID_Y < 2) ||
             ((GRID_X + 2 + GRID_EXTRA_X) > (1 << XW)) ||
             ((GRID_Y + 2) > (1 << YW)) ||
-            ((GRID_X * GRID_Y) != 140)) begin
-            $display("FAIL: tb_chip_blackhole grid sizing: %0d x %0d tiles (%0d total) on %0d x %0d cells, %0d/%0d-bit coordinates",
+            ((GRID_X * GRID_Y) != 140) ||
+            ((GRID_Y + GRID_X + 4) < NHOSTS)) begin
+            $display("FAIL: tb_chip_blackhole grid sizing: %0d x %0d tiles (%0d total) on %0d x %0d cells, %0d/%0d-bit coordinates, %0d hosts",
                      GRID_X, GRID_Y, GRID_X * GRID_Y,
-                     GRID_X + 2 + GRID_EXTRA_X, GRID_Y + 2, XW, YW);
+                     GRID_X + 2 + GRID_EXTRA_X, GRID_Y + 2, XW, YW, NHOSTS);
             $finish;
         end else begin
-            $display("PASS: tb_chip_blackhole grid sizing: %0d x %0d tiles (%0d total, full Blackhole die) on %0d x %0d cells fit %0d/%0d-bit NoC coordinates",
+            $display("PASS: tb_chip_blackhole grid sizing: %0d x %0d tiles (%0d total, full Blackhole die) on %0d x %0d cells fit %0d/%0d-bit NoC coordinates, %0d hosts in four clusters of four",
                      GRID_X, GRID_Y, GRID_X * GRID_Y,
-                     GRID_X + 2 + GRID_EXTRA_X, GRID_Y + 2, XW, YW);
+                     GRID_X + 2 + GRID_EXTRA_X, GRID_Y + 2, XW, YW, NHOSTS);
         end
 
-        host_req_valid = 2'b00;
-        host_req_ifetch = 2'b00;
-        host_req_we = 2'b00;
-        host_req_addr = 128'd0;
-        host_req_wdata = 128'd0;
-        host_noc_tx_valid = 2'b00;
-        host_noc_tx_dst = {2*RQ_W{1'b0}};
-        host_noc_tx_payload = 64'd0;
-        host_noc_tx_last = 2'b00;
+        host_req_valid = {NHOSTS{1'b0}};
+        host_req_ifetch = {NHOSTS{1'b0}};
+        host_req_we = {NHOSTS{1'b0}};
+        host_req_addr = {NHOSTS*64{1'b0}};
+        host_req_wdata = {NHOSTS*64{1'b0}};
+        host_noc_tx_valid = {NHOSTS{1'b0}};
+        host_noc_tx_dst = {NHOSTS*RQ_W{1'b0}};
+        host_noc_tx_payload = {NHOSTS*32{1'b0}};
+        host_noc_tx_last = {NHOSTS{1'b0}};
 
         // source payload in L1 words 0..3 (NoC0) and 4..7 (NoC1)
         for (k = 0; k < 4; k = k + 1) begin
@@ -366,6 +417,34 @@ module tb_chip_blackhole;
             $display("FAIL: host1 write/read got %h", rd);
         end else begin
             $display("PASS: host1 memory read/write through cache hierarchy");
+        end
+
+        // ------------------------------------------- all 16 hosts cache checks
+        // Every host reads its own preloaded word at 0x400, then writes and
+        // reads back a unique word at 0x408. Each host has its own backing
+        // memory, so distinct values check the host slot mapping.
+        begin : chk_all_hosts
+            integer e;
+            e = errors;
+            for (hcl = 0; hcl < NHOSTS; hcl = hcl + 1) begin
+                host_access(hcl, 1'b0, 1'b0, 64'h0000_0000_0000_0400, 64'd0, rd);
+                if (rd !== (64'hD00D_0000_0000_0000 | hcl)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d read got %h want %h", hcl, rd,
+                             64'hD00D_0000_0000_0000 | hcl);
+                end
+                host_access(hcl, 1'b0, 1'b1, 64'h0000_0000_0000_0408,
+                            64'hA5A5_0000_0000_0000 | hcl, rd);
+                host_access(hcl, 1'b0, 1'b0, 64'h0000_0000_0000_0408, 64'd0, rd);
+                if (rd !== (64'hA5A5_0000_0000_0000 | hcl)) begin
+                    errors = errors + 1;
+                    $display("FAIL: host%0d write/read got %h want %h", hcl, rd,
+                             64'hA5A5_0000_0000_0000 | hcl);
+                end
+            end
+            if (errors == e)
+                $display("PASS: all %0d hosts read/write through cache hierarchy with distinct backing data",
+                         NHOSTS);
         end
 
         // ------------------------------------------- tile-to-tile NoC paths
@@ -551,8 +630,80 @@ module tb_chip_blackhole;
                 $display("PASS: host 1 -> tile (14,1) 2-word NoC0 packet arrived");
         end
 
+        // ------------------------------------------- host request/response
+        // Hosts 0..7 send one request flit each to hosts 8..15. Each receiver
+        // replies with tag 4'hF to the sender coordinate in the request.
+        begin : host_exchange
+            integer hh, sx, sy, dx, dy, coord, host_timeout;
+            reg [31:0] body, req_pay, rsp_pay, mask;
+            reg [RQ_W-1:0] dst_code;
+            reg [63:0] hst;
+            integer he;
+            reg all_done;
+            he = errors;
+            mask = (32'h1 << (32 - RQ_W)) - 1;
+            for (hh = 0; hh < NHOSTS; hh = hh + 1)
+                base_count[hh] = host_rx_state[hh*64 + 32 +: 32];
+            for (hh = 0; hh < 8; hh = hh + 1) begin
+                sx = host_slot_x(hh);
+                sy = host_slot_y(hh);
+                dx = host_slot_x(hh + 8);
+                dy = host_slot_y(hh + 8);
+                body = 32'h00C0_FF00 | hh;
+                coord = (sy << XW) | sx;
+                req_pay = (coord << (32 - RQ_W)) | body;
+                dst_code = (dy << XW) | dx;
+                host_send_flit(hh, dst_code, req_pay, 1'b1);
+            end
+            host_timeout = 0;
+            all_done = 1'b0;
+            while (!all_done && (host_timeout < 20000)) begin
+                @(posedge clk);
+                host_timeout = host_timeout + 1;
+                all_done = 1'b1;
+                for (hh = 0; hh < NHOSTS; hh = hh + 1)
+                    if (host_rx_state[hh*64 + 32 +: 32] !== base_count[hh] + 1)
+                        all_done = 1'b0;
+            end
+            if (!all_done) begin
+                errors = errors + 1;
+                for (hh = 0; hh < NHOSTS; hh = hh + 1)
+                    $display("FAIL: host%0d rx count got %0d want %0d", hh,
+                             host_rx_state[hh*64 + 32 +: 32], base_count[hh] + 1);
+            end else begin
+                repeat (2) @(posedge clk);
+                for (hh = 0; hh < NHOSTS; hh = hh + 1) begin
+                    hst = host_rx_state[hh*64 +: 64];
+                    if (hh < 8) begin
+                        body = 32'h00C0_FF00 | hh;
+                        rsp_pay = (32'hF << (32 - RQ_W)) | (body & mask);
+                        if (hst[31:0] !== rsp_pay) begin
+                            errors = errors + 1;
+                            $display("FAIL: host%0d response payload got %h want %h",
+                                     hh, hst[31:0], rsp_pay);
+                        end
+                    end else begin
+                        body = 32'h00C0_FF00 | (hh - 8);
+                        sx = host_slot_x(hh - 8);
+                        sy = host_slot_y(hh - 8);
+                        coord = (sy << XW) | sx;
+                        req_pay = (coord << (32 - RQ_W)) | body;
+                        if (hst[31:0] !== req_pay) begin
+                            errors = errors + 1;
+                            $display("FAIL: host%0d request payload got %h want %h",
+                                     hh, hst[31:0], req_pay);
+                        end
+                    end
+                end
+            end
+            if (errors == he)
+                $display("PASS: all %0d hosts exchanged request and response flits (8 requests, 8 replies)",
+                         NHOSTS);
+        end
+
         if (errors == 0)
-            $display("PASS: tb_chip_blackhole all checks passed (%0d cycles after reset)", timeout);
+            $display("PASS: tb_chip_blackhole all checks passed (%0d cycles after reset, %0d hosts)",
+                     timeout, NHOSTS);
         else
             $display("FAIL: tb_chip_blackhole %0d errors", errors);
         $finish;
