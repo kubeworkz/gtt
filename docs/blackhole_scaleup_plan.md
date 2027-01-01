@@ -15,16 +15,19 @@ What the repo has now:
 
 - One tile with 5 PicoRV32 cores, one matrix engine, one vector unit and two
   5-port NoC routers.
-- TILE=32 tile size, 16 KiB or 64 KiB of L1. The real Blackhole tile has
-  1536 KiB of L1.
+- TILE=32 tile size, 16 KiB of L1 in the chip tests, or 64 KiB in the
+  scaled TILE=64 tile. An optional single-tile test, `tb_tile_l1big`,
+  models the 1536 KiB Blackhole L1 size with one `sram_393216x32` macro
+  (`L1_AW=19`, `-DL1_SINGLE_MACRO`). Chip tests stay at 16 KiB.
 - A chip grid with Tensix tiles, simple DRAM and Ethernet endpoints, and up
   to 16 host models (`NHOSTS=16` gives four clusters of four on the 8x8
   cell grid). Each host models cache tags and hits, not a full RV64 core.
 
 What is missing for a Blackhole-style chip:
 
-- More tile features: bigger L1, more memory ports, more matrix formats, and
-  more of the real instruction and control set.
+- More tile features: more memory ports, more matrix formats, and more of
+  the real instruction and control set. The 1536 KiB L1 model is only in
+  the optional single-tile test, not in the chip tests.
 - A fuller host: a real RV64 core or a more complete host model, and 16 hosts
   in four clusters of four.
 - More accurate DRAM, Ethernet and PCIe endpoints, and a real clock and reset
@@ -119,7 +122,7 @@ Ranked from easiest and most useful to hardest.
 | 2 | Add a many-to-many traffic test on a large grid (done: 36 tiles, 1260 packets, 2520 flits, no loss or reorder) | Simulation | Uses the current tile and router RTL. Checks the NoC under load. |
 | 3 | Finish GDS merge for the reduced-cell TILE=64 block-macro route | Physical flow | The route already has 0 DRC. The merge needs block macro shapes in `def2gds.py`. |
 | 4 | Add a full-chip boot and reset test (done: 36 tiles and 16 hosts, boot/reset/reboot checks pass) | Simulation | Needs a small reset and boot model, but no new RTL blocks. |
-| 5 | Add high-priority tile features (larger L1, more formats) | RTL | Changes RTL and needs new tests. L1 size grows macro count and route load. |
+| 5 | Add high-priority tile features (larger L1, more formats) | RTL | 1536 KiB L1 model is done in the optional `tb_tile_l1big` single-tile test; chip tests stay at 16 KiB. More formats still need RTL and tests. |
 | 6 | Add more hosts and a fuller host model | RTL | New RTL and tests. Host count affects the chip grid and NoC load. |
 | 7 | Retry full-tile PnR on a larger x86 machine | Physical flow | Needs more memory and cores. Still uses placeholder data. |
 | 8 | Route a small multi-tile block | Physical flow | Needs a new floorplan, top-level routing and more compute. |

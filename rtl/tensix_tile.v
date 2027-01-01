@@ -8,6 +8,8 @@
 //   - SFPU vector engine (element-wise activations on Dst)
 //   - 4 x packer    (Dst -> L1, bf16 paired)
 //   - L1 scratchpad: 4 banks x sram_1024x32 = 16 KiB, 11-master arbiter
+//     (compile with -DL1_SINGLE_MACRO and L1_AW=19 for the 1536 KiB single
+//     sram_393216x32 L1 model; see tb_tile_l1big.v)
 //   - 2 x 5-port torus XY router (NoC0, NoC1); NoC0 local port is wired to
 //     BRISC (core 0) and NoC1 local port is wired to NCRISC (core 1),
 //     both through the tile control FIFO registers
@@ -224,12 +226,23 @@ module tensix_tile #(
         end
     endgenerate
 
-    // ------------------------------------------------------------ L1 16 KiB
+    // ------------------------------------------------------------ L1
+    // Default: 4 banks x sram_1024x32 = 16 KiB (l1_arbiter).
+    // -DL1_SINGLE_MACRO: one sram_393216x32 = 1536 KiB (l1_arbiter_big),
+    // used only by tb_tile_l1big with L1_AW=19.
+`ifdef L1_SINGLE_MACRO
+    l1_arbiter_big #(.N(NREQ), .L1_AW(L1_AW)) u_l1 (
+        .clk(clk), .rst(rst),
+        .req(l1_req), .we(l1_we), .addr(l1_addr), .wdata(l1_wdata),
+        .gnt(l1_gnt), .rdata(l1_rdata), .rvalid(l1_rvalid)
+    );
+`else
     l1_arbiter #(.N(NREQ), .L1_AW(L1_AW), .BANK_AW(BANK_AW)) u_l1 (
         .clk(clk), .rst(rst),
         .req(l1_req), .we(l1_we), .addr(l1_addr), .wdata(l1_wdata),
         .gnt(l1_gnt), .rdata(l1_rdata), .rvalid(l1_rvalid)
     );
+`endif
 
     // --------------------------------------------------- SrcA / SrcB files
     generate

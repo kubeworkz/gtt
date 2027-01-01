@@ -52,7 +52,10 @@ wide SFPU read/write port and 4 packer read ports.
 
 The real Blackhole tile has 1536 KiB of L1. Here L1 is scaled down to 16 KiB
 (4 banks of `sram_1024x32`) for TILE=8/32, or 64 KiB (16 banks of
-`sram_1024x32`, `L1_AW=14`) for the scaled TILE=64 tile. Each core
+`sram_1024x32`, `L1_AW=14`) for the scaled TILE=64 tile. The optional
+single-tile test `tb_tile_l1big.v` models the full 1536 KiB Blackhole L1
+size with one `sram_393216x32` macro (393216 words) and `L1_AW=19`; the
+chip tests keep the 16 KiB L1. Each core
 has its own 2 KiB instruction SRAM macro (`sram_512x32`) and an 8 KiB
 D-scratch memory starting just above L1: byte addresses
 `0x0000_4000..0x0000_5FFF` for `L1_AW=12` (two banks of `sram_1024x32`),
@@ -148,7 +151,8 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
 | `rtl/tile_ctrl.v` | control register map, done flags, NoC0 and NoC1 FIFOs |
 | `rtl/noc_router.v` | 5-port torus XY packet router |
 | `rtl/include/bf16_fp32.vh` | bf16/fp32/fixed-point functions |
-| `rtl/macros/` | behavioural SRAM macro models (including 4096-word Src and Dst macros for TILE=64) |
+| `rtl/macros/` | behavioural SRAM macro models (including 4096-word Src and Dst macros for TILE=64, and the 393216-word `sram_393216x32` L1 macro for `tb_tile_l1big`) |
+| `rtl/l1_arbiter_big.v` | single-port round-robin arbiter for the optional 1536 KiB L1 macro (`tb_tile_l1big` only) |
 | `third_party/picorv32/` | PicoRV32 core (upstream, ISC licence) |
 | `tools/rv32as.py`, `tools/gen_fw.py` | small RV32I assembler + firmware |
 | `tools/gen_vectors.py` | reference vectors (numpy) for the testbenches |
@@ -169,8 +173,9 @@ bash tools/run_tests.sh
 
 The test script also generates the chip firmware (`firmware/chip_src.hex`,
 `firmware/chip_sink.hex`, `firmware/chip_idle.hex` and the `chip8_*`
-files for the 8x8 cell grid test) and the TILE=64 tile firmware
-(`firmware/*_t64.hex`).
+files for the 8x8 cell grid test), the TILE=64 tile firmware
+(`firmware/*_t64.hex`), and the 1536 KiB L1 tile firmware
+(`firmware/*_l1big.hex`).
 
 or run one test manually, for example the full-size tile test:
 
@@ -191,6 +196,7 @@ Testbenches:
 | `tb_tile.v` | TILE=8 full tile: 5 firmware cores, L1 preload, unpack, matmul, GELU, pack, NoC0 and NoC1 loop-back, MUL/DIV, D-scratch and 128-bit vector path check |
 | `tb_tile32.v` | TILE=32 full-size tile with 32 SFPU lanes: same flow (1024 outputs checked) |
 | `tb_tile64.v` | scaled-up TILE=64 tile: 16 FPU lanes, 64 SFPU lanes, SRAM-backed SrcA/SrcB/Dst (`MEM_MACRO=1`), 64 KiB 16-bank L1, same flow (4096 outputs checked) |
+| `tb_tile_l1big.v` | optional single-tile test with a 1536 KiB L1 (Blackhole size): TILE=32, `L1_AW=19`, one `sram_393216x32` macro and `l1_arbiter_big` (compile with `-DL1_SINGLE_MACRO`); same flow as `tb_tile32`, D-scratch at `0x0020_0000`, writes and reads back the last L1 word (`0x17FFFC`), and checks that `0x180000` reads 0 |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
 | `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts): all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits; then hosts 0..7 send request flits to hosts 8..15 and check 8 replies |

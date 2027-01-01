@@ -8,6 +8,7 @@ python tools/gen_vectors.py
 python tools/gen_fw.py --tile 8 --chip
 python tools/gen_fw.py --tile 32 --suffix _t32
 python tools/gen_fw.py --tile 64 --suffix _t64
+python tools/gen_fw.py --tile 32 --l1-aw 19 --l1-kib 1536 --suffix _l1big
 
 RTL="third_party/picorv32/picorv32.v rtl/macros/sram_1024x32.v rtl/macros/sram_512x32.v rtl/macros/sram_64x16_1w1r.v rtl/macros/sram_64x32_1w5r.v rtl/macros/sram_4096x32_nr.v rtl/macros/sram_dst_4096x32.v rtl/noc_router.v rtl/l1_arbiter.v rtl/unpacker.v rtl/packer.v rtl/riscv_core.v rtl/fpu_matmul.v rtl/sfpu.v rtl/tile_ctrl.v rtl/tensix_tile.v"
 
@@ -48,6 +49,11 @@ vvp build/tb_tile32 | grep -E "PASS|FAIL|L1|TX|RX"
 echo "== tb_tile64 (TILE=64, 16 FPU lanes, 64 SFPU lanes, MEM_MACRO=1) =="
 iverilog -g2012 -I rtl -o build/tb_tile64 $RTL tb/tb_tile64.v
 vvp build/tb_tile64 | grep -E "PASS|FAIL|L1|TX|RX"
+
+echo "== tb_tile_l1big (TILE=32, 1536 KiB L1, optional single-tile test) =="
+iverilog -g2012 -I rtl -DL1_SINGLE_MACRO -o build/tb_tile_l1big $RTL \
+  rtl/macros/sram_393216x32.v rtl/l1_arbiter_big.v tb/tb_tile_l1big.v
+vvp build/tb_tile_l1big | grep -E "PASS|FAIL|L1"
 
 echo "== tb_chip (2x2 tile chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip $RTL \

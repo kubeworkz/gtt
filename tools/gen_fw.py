@@ -17,9 +17,15 @@ CPU memory map used by firmware:
              NoC0 RX landing zone at words 3840..3843,
              NoC1 RX landing zone at words 3844..3847,
              MUL/DIV and D-scratch results at words 3848..3849,
-             128-bit SFPU vector path results at words 3850..3853
+             128-bit SFPU vector path results at words 3850..3853,
+             optional L1 boundary results at words 3854..3855
   D-scratch byte addresses 0x0000_4000..0x0000_5FFF (8 KiB, per core)
   MMIO at 0xFF000000 (see rtl/tile_ctrl.v)
+
+With --l1-kib (for example --l1-aw 19 --l1-kib 1536 for the 1536 KiB L1
+model), BRISC also writes the last L1 word, reads it back into L1 word
+3854, reads the first word above the L1 size (must be 0) into word 3855,
+and places D-scratch at 1<<(l1_aw+2).
 """
 import argparse
 import os
@@ -35,10 +41,11 @@ def reg_off(base, off):
     return base + off
 
 
-def fw_brisc(TILE):
+def fw_brisc(TILE, l1_aw=None, l1_kib=None):
     nelems = TILE * TILE
     c_base = nelems            # word address of output tile C
-    l1_aw = 14 if TILE >= 64 else 12
+    if l1_aw is None:
+        l1_aw = 14 if TILE >= 64 else 12
     rx_word = 8192 if TILE >= 64 else 3840  # NoC0 RX landing zone
     test_word0 = rx_word + 8   # MUL/DIV result word
     vec_word = rx_word + 10    # 128-bit SFPU vector results
@@ -124,6 +131,19 @@ def fw_brisc(TILE):
     a.sw(25, 4, 16)
     a.sw(26, 8, 16)
     a.sw(27, 12, 16)
+    if l1_kib is not None:
+        # L1 boundary check: last word of L1, then the first word above it
+        l1_words = l1_kib * 256
+        bnd_word = vec_word + 4
+        a.li(16, (l1_words - 1) * 4)
+        a.li(17, 0xC0FF_EE01)
+        a.sw(17, 0, 16)
+        a.lw(18, 0, 16)
+        a.li(19, bnd_word * 4)
+        a.sw(18, 0, 19)
+        a.li(16, l1_words * 4)
+        a.lw(18, 0, 16)
+        a.sw(18, 4, 19)
     a.li(15, 8)
     a.sw(15, 0xD8, 10)
     a.label("end")
@@ -667,11 +687,13 @@ def main():
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "firmware"))
     ap.add_argument("--suffix", default="")
     ap.add_argument("--chip", action="store_true", help="also generate chip test firmware (chip_src, chip_sink, chip_idle)")
+    ap.add_argument("--l1-aw", type=int, default=None, help="L1 word address width override (default 12, or 14 for TILE>=64)")
+    ap.add_argument("--l1-kib", type=int, default=None, help="L1 size in KiB for BRISC boundary checks (for example 1536 with --l1-aw 19)")
     args = ap.parse_args()
     out = os.path.normpath(args.out)
     os.makedirs(out, exist_ok=True)
     progs = {
-        "brisc": fw_brisc(args.tile),
+        "brisc": fw_brisc(args.tile, args.l1_aw, args.l1_kib),
         "ncrisc": fw_ncrisc(args.tile),
         "trisc0": fw_trisc0(args.tile),
         "trisc1": fw_trisc1(args.tile),

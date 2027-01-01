@@ -28,9 +28,15 @@ and L1 landing zones at words 8192..8205.
   (TILE=64) it is `0x0000_0000..0x0000_FFFF` (16384 words = 64 KiB).
   Instruction fetches always go to the core's local 2 KiB IMEM macro. Data
   loads/stores go to the L1 arbiter (word only).
+  For the optional 1536 KiB L1 model (`tb_tile_l1big`, `L1_AW=19`,
+  `-DL1_SINGLE_MACRO`) the L1 word window is `0x0000_0000..0x001F_FFFF`
+  (2 MiB), but the `sram_393216x32` macro stores 393216 words = 1536 KiB
+  (`0x0000_0000..0x0017_FFFF`). Words `0x0018_0000..0x001F_FFFF` are
+  outside the L1: reads return 0 and writes are ignored.
 - next 8 KiB above L1: per-core D-scratch, 8 KiB (2048 words); word index =
   byte offset / 4, two banks of `sram_1024x32` (bank = word bit 10). Base
-  is `0x0000_4000` for `L1_AW=12` and `0x0001_0000` for `L1_AW=14`.
+  is `0x0000_4000` for `L1_AW=12`, `0x0001_0000` for `L1_AW=14`, and
+  `0x0020_0000` for `L1_AW=19` (the 2 MiB window above 1536 KiB L1).
 - `0xFF00_00xx`: tile control registers (MMIO, single cycle).
 
 L1 word map used by the shipped firmware (TILE=8 / TILE=32, and TILE=64
@@ -195,7 +201,11 @@ and all host backing memory is kept.
 - `packer p`: reads its Dst rows, converts fp32 -> bf16 (round to nearest
   even), writes pairs as `{hi, lo}` to L1 from its base address.
 - `l1_arbiter`: per-bank round-robin; read data returns one cycle after
-  grant (`rvalid`), writes complete in the grant cycle.
+  grant (`rvalid`), writes complete in the grant cycle. With
+  `-DL1_SINGLE_MACRO` (`tb_tile_l1big` only) the tile uses
+  `l1_arbiter_big`: one round-robin grant per cycle to one
+  `sram_393216x32` macro (1536 KiB), same handshake. The chip tests keep
+  the 4-bank 16 KiB `l1_arbiter`.
 - Storage macros: `MEM_MACRO=1` with TILE <= 8 uses `sram_64x32_1w5r` for
   SrcA/SrcB/Dst. TILE > 8 uses `sram_4096x32_nr` for SrcA/SrcB
   (`FPU_LANES` read ports, single write port) and `sram_dst_4096x32` for
