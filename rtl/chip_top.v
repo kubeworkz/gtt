@@ -27,6 +27,8 @@ module chip_top #(
     parameter GRID_Y     = 2,
     parameter GRID_EXTRA_X = 0,
     parameter NHOSTS     = 2,
+    parameter HOST_MEM_AW = 13,
+    parameter HOST_SOC_MAP = 0,
     parameter XW         = 4,
     parameter YW         = 4
 ) (
@@ -248,7 +250,8 @@ module chip_top #(
                             .halted(core_halted_i)
                         );
 
-                        big_riscv_host #(.ADDR_W(64), .MEM_AW(13),
+                        big_riscv_host #(.ADDR_W(64), .MEM_AW(HOST_MEM_AW),
+                                         .SOC_MAP(HOST_SOC_MAP),
                                          .XW(XW), .YW(YW)) u_host (
                             .clk(clk), .rst(rst),
                             .req_valid(host_core_run[HIDX] ? core_req_valid

@@ -168,6 +168,14 @@ vector from `0x4000_0FF4`; the test puts the vector in host word 510 and an
 EBREAK stop stub at `0x1000`, then checks the boot registers and that
 instruction fetches and the boot vector load use L1I/L1D/L2/L3. The image
 is from `/home/ubuntu/vx/grx930/c930/sw/boot.hex` on the server.
+`tb/tb_chip_grx930_phase1.v` runs the unchanged phase-1 firmware
+`firmware/grx930_phase1_fw.hex` from the same folder on both hosts.
+The phase-1 image uses the SoC command page at `0x4000_0000`; the test sets
+`HOST_SOC_MAP=1` in `chip_top`, which maps that 64 KiB page to `0x0001_0000`
+in the host backing memory (`HOST_MEM_AW=14`). The low memory page keeps its
+addresses, so code and the mapped SoC page do not overlap. The test checks
+the final registers, the mapped command word, the status word at `0xB300`,
+and L1I/L1D/L2/L3 accesses.
 
 Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
 `firmware/chip_src_n1.hex`, `firmware/chip_sink_n1.hex`,

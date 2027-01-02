@@ -20,6 +20,10 @@ module big_riscv_host #(
     parameter L2_KB  = 128,
     parameter L3_KB  = 2048,
     parameter MEM_AW = 10,
+    // Optional SoC address map: map the 64 KiB page at 0x4000_0000 to
+    // 0x0001_0000 in the host backing memory. Use with MEM_AW >= 14 so the
+    // mapped window does not overlap the low memory page.
+    parameter SOC_MAP = 0,
     parameter XW     = 4,
     parameter YW     = 4
 ) (
@@ -88,6 +92,17 @@ module big_riscv_host #(
     reg [RQ_W-1:0]   resp_dst;
     reg [31:0]       resp_payload;
     reg [63:0]       backing_mem [0:(1<<MEM_AW)-1];
+
+    localparam [ADDR_W-1:0] MAP_BASE = 64'h0000_0000_0001_0000;
+    function [ADDR_W-1:0] translate_addr;
+        input [ADDR_W-1:0] a;
+        begin
+            if (SOC_MAP && (a[ADDR_W-1:16] == 48'h0000_0000_4000))
+                translate_addr = MAP_BASE | {{(ADDR_W-16){1'b0}}, a[15:0]};
+            else
+                translate_addr = a;
+        end
+    endfunction
 
     wire [MEM_AW-1:0] bword = q_addr[3 +: MEM_AW];
 
@@ -211,7 +226,7 @@ module big_riscv_host #(
             case (state)
             S_IDLE: begin
                 if (req_valid) begin
-                    q_addr   <= req_addr;
+                    q_addr   <= translate_addr(req_addr);
                     q_ifetch <= req_ifetch;
                     q_we     <= req_we;
                     q_wdata  <= req_wdata;

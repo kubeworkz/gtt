@@ -48,6 +48,13 @@ iverilog -g2012 -I rtl -o build/tb_chip_grx930 $RTL \
   tb/tb_chip_grx930.v
 vvp build/tb_chip_grx930 | grep -E "PASS|FAIL"
 
+echo "== tb_chip_grx930_phase1 (chip grid hosts running grx930 phase1 firmware) =="
+iverilog -g2012 -I rtl -o build/tb_chip_grx930_phase1 $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/rv64_core.v \
+  rtl/dram_core.v rtl/eth_core.v rtl/chip_node.v rtl/chip_top.v \
+  tb/tb_chip_grx930_phase1.v
+vvp build/tb_chip_grx930_phase1 | grep -E "PASS|FAIL"
+
 echo "== tb_sfpu =="
 iverilog -g2012 -I rtl -o build/tb_sfpu rtl/sfpu.v tb/tb_sfpu.v
 vvp build/tb_sfpu | grep -E "PASS|FAIL|DONE"
