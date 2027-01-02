@@ -50,7 +50,8 @@ module tb_chip8x8;
         .host_noc_tx_ready(host_noc_tx_ready),
         .host_noc_tx_dst(host_noc_tx_dst),
         .host_noc_tx_payload(host_noc_tx_payload),
-        .host_noc_tx_last(host_noc_tx_last)
+        .host_noc_tx_last(host_noc_tx_last),
+        .host_core_run(2'b00)
     );
 
     // ------------------------------------------------------- firmware load

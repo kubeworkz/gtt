@@ -60,7 +60,8 @@ module tb_chip8x8_traffic;
         .host_noc_tx_ready(host_noc_tx_ready),
         .host_noc_tx_dst(host_noc_tx_dst),
         .host_noc_tx_payload(host_noc_tx_payload),
-        .host_noc_tx_last(host_noc_tx_last)
+        .host_noc_tx_last(host_noc_tx_last),
+        .host_core_run({NHOSTS{1'b0}})
     );
 
     wire [NUM_TILES-1:0] tile_done;

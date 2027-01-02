@@ -106,9 +106,13 @@ coordinates are 4 bits per axis (`XW=4`, `YW=4`), so a grid can grow up to
   receive packets. `rv64_host.v` connects a clean-room RV64 core
   (`rv64_core.v`, RV64I plus MUL/DIV) to the host cache hierarchy:
   instruction fetches go through L1I/L2/L3 and data loads/stores through
-  L1D/L2/L3. `tb_rv64_host.v` runs a small RV64 program through it. The
-  chip grid hosts do not attach `rv64_core` yet: the chip grid uses the
-  host cache model (`big_riscv_host.v`) without the core attached.
+  L1D/L2/L3. `tb_rv64_host.v` runs a small RV64 program through it. Every
+  chip grid host also has `rv64_core` attached. The `host_core_run` bit
+  selects the request source for each host: 1 makes the core run from reset
+  through the host cache hierarchy (the external `host_req`/`host_rsp` port
+  stays idle); 0 holds the core in reset and lets the external port drive
+  the caches. The existing chip tests set `host_core_run` to 0;
+  `tb_chip_rv64.v` sets it to 1 on both hosts of the 2x2 tile chip grid.
 - Empty cells are pass-through router nodes. Peripheral cells attach to
   the NoC0 local port; NoC1 passes through them.
 - Peripheral NoC0 endpoints can send responses. A request payload is
@@ -214,6 +218,7 @@ Testbenches:
 | `tb_tile_l1big.v` | optional single-tile test with a 1536 KiB L1 (Blackhole size): TILE=32, `L1_AW=19`, one `sram_393216x32` macro and `l1_arbiter_big` (compile with `-DL1_SINGLE_MACRO`); same flow as `tb_tile32`, D-scratch at `0x0020_0000`, writes and reads back the last L1 word (`0x17FFFC`), and checks that `0x180000` reads 0 |
 | `tb_chip.v` | 2x2 tile chip grid: tile-to-tile NoC0 and NoC1 paths with echo, DRAM/ETH/host request-response traffic, host-to-tile packets, host cache hierarchy |
 | `tb_rv64_host.v` | RV64 core (`rv64_core.v`) on the host cache hierarchy: runs `firmware/rv64_host_prog.hex` (ALU, loads/stores, byte access, branch loop, JAL/JALR), checks register and backing memory results, and checks instruction fetches and data accesses use L1I/L1D/L2/L3 (including an L1I eviction that refills from an L2 hit) |
+| `tb_chip_rv64.v` | 2x2 tile chip grid with `host_core_run=2'b11`, so the RV64 core on both hosts runs `firmware/rv64_host_prog.hex` through the caches; checks register results, backing memory data and L1I/L1D/L2/L3 hits and misses |
 | `tb_chip_l1big.v` | optional 2x2 tile chip test with a 1536 KiB L1 per tile (`L1_AW=19`, `-DL1_SINGLE_MACRO`): same checks as `tb_chip`, plus checks that all 4 tiles have 393216-word L1 macros, every core has two 1024-word D-scratch banks (8 KiB), the last L1 word (`0x17FFFC`) reads back, and the first word above 1536 KiB reads 0 |
 | `tb_chip8x8.v` | 8x8 torus cell grid (6x6 tiles) with 4-bit NoC coordinates: long tile-to-tile paths with echo, endpoint request/response, host-to-tile packets |
 | `tb_chip8x8_traffic.v` | 8x8 torus cell grid (6x6 tiles, 16 hosts): all-to-all NoC0 traffic: every tile sends 2-flit packets to all 35 other tiles (1260 packets, 2520 flits); checks every tile for lost, reordered or duplicate flits; then hosts 0..7 send request flits to hosts 8..15 and check 8 replies |

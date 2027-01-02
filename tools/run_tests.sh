@@ -34,6 +34,13 @@ iverilog -g2012 -I rtl -o build/tb_rv64_host \
   tb/tb_rv64_host.v
 vvp build/tb_rv64_host | grep -E "PASS|FAIL"
 
+echo "== tb_chip_rv64 (chip grid hosts running rv64_core through their caches) =="
+iverilog -g2012 -I rtl -o build/tb_chip_rv64 $RTL \
+  rtl/cache_level.v rtl/big_riscv_host.v rtl/rv64_core.v rtl/rv64_host.v \
+  rtl/dram_core.v rtl/eth_core.v rtl/chip_node.v rtl/chip_top.v \
+  tb/tb_chip_rv64.v
+vvp build/tb_chip_rv64 | grep -E "PASS|FAIL"
+
 echo "== tb_sfpu =="
 iverilog -g2012 -I rtl -o build/tb_sfpu rtl/sfpu.v tb/tb_sfpu.v
 vvp build/tb_sfpu | grep -E "PASS|FAIL|DONE"
@@ -64,55 +71,55 @@ vvp build/tb_tile_l1big | grep -E "PASS|FAIL|L1"
 
 echo "== tb_chip (2x2 tile chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip.v
 vvp build/tb_chip | grep -E "PASS|FAIL"
 
 echo "== tb_chip_l1big (2x2 tile / 4x4 cell chip grid, 1536 KiB L1 per tile, optional) =="
 iverilog -g2012 -I rtl -DL1_SINGLE_MACRO -o build/tb_chip_l1big $RTL \
   rtl/macros/sram_393216x32.v rtl/l1_arbiter_big.v \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip_l1big.v
 vvp build/tb_chip_l1big | grep -E "PASS|FAIL"
 
 echo "== tb_chip8x8 (6x6 tile / 8x8 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip8x8 $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8.v
 vvp build/tb_chip8x8 | grep -E "PASS|FAIL"
 
 echo "== tb_chip8x8_boot (full-chip boot and reset) =="
 iverilog -g2012 -I rtl -o build/tb_chip8x8_boot $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8_boot.v
 vvp build/tb_chip8x8_boot | grep -E "PASS|FAIL"
 
 echo "== tb_chip8x8_traffic (6x6 tile all-to-all NoC traffic) =="
 iverilog -g2012 -I rtl -o build/tb_chip8x8_traffic $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip8x8_traffic.v
 vvp build/tb_chip8x8_traffic | grep -E "PASS|FAIL"
 
 echo "== tb_chip10x10 (8x8 tile / 10x10 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip10x10 $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip10x10.v
 vvp build/tb_chip10x10 | grep -E "PASS|FAIL"
 
 echo "== tb_chip14x14 (12x12 tile / 14x14 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip14x14 $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip14x14.v
 vvp build/tb_chip14x14 | grep -E "PASS|FAIL"
 
 echo "== tb_chip16x16 (14x14 tile / 16x16 cell chip grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip16x16 $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip16x16.v
 vvp build/tb_chip16x16 | grep -E "PASS|FAIL"
 
 echo "== tb_chip_blackhole (14x10 tile / 17x12 cell full Blackhole die grid) =="
 iverilog -g2012 -I rtl -o build/tb_chip_blackhole $RTL \
-  rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
+  rtl/rv64_core.v rtl/cache_level.v rtl/big_riscv_host.v rtl/dram_core.v rtl/eth_core.v \
   rtl/chip_node.v rtl/chip_top.v tb/tb_chip_blackhole.v
 vvp build/tb_chip_blackhole | grep -E "PASS|FAIL"

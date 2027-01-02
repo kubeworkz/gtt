@@ -27,8 +27,12 @@ What the repo has now:
   cell grid). Each host models cache tags, valid bits and cache hits and
   misses, plus stored line data in the cache model. A clean-room
   RV64I+M core (`rv64_core.v`) is connected to the host cache hierarchy in
-  `rv64_host.v` and tested by `tb_rv64_host`. The chip grid hosts do not
-  attach `rv64_core` yet, so they are not full RV64 systems.
+  `rv64_host.v` and tested by `tb_rv64_host`. Every `chip_top` host cell
+  also has `rv64_core` attached; `host_core_run`=1 lets the core run
+  through the caches, and `host_core_run`=0 keeps the external request
+  port active for the existing chip tests. `tb_chip_rv64` tests 2 hosts
+  running instructions on the 2x2 tile grid. The hosts are still not full
+  RV64 systems (no privileged mode, interrupts or MMU).
 
 What is missing for a Blackhole-style chip:
 
@@ -36,9 +40,10 @@ What is missing for a Blackhole-style chip:
   the real instruction and control set. The 1536 KiB L1 model is only in
   the optional single-tile test and the optional 2x2-grid chip test, not
   in the default chip tests.
-- A fuller host: attach the RV64 core to the chip grid hosts, add
-  privileged and system instructions, interrupts and an MMU. The 16 hosts
-  in four clusters of four are done.
+- A fuller host: add privileged and system instructions, interrupts and
+  an MMU, and make the RV64 core drive the chip hosts by default. Core
+  attachment on every chip host and the 16 hosts in four clusters of four
+  are done.
 - More accurate DRAM, Ethernet and PCIe endpoints, and a real clock and reset
   structure for the whole chip.
 - Fabricable SRAM macros. The current macros are behaviour models for
@@ -132,7 +137,7 @@ Ranked from easiest and most useful to hardest.
 | 3 | Finish GDS merge for the reduced-cell TILE=64 block-macro route | Physical flow | The route already has 0 DRC. The merge needs block macro shapes in `def2gds.py`. |
 | 4 | Add a full-chip boot and reset test (done: 36 tiles and 16 hosts, boot/reset/reboot checks pass) | Simulation | Needs a small reset and boot model, but no new RTL blocks. |
 | 5 | Add high-priority tile features (larger L1, more formats) | RTL | 1536 KiB L1 model is done in the optional `tb_tile_l1big` single-tile test; chip tests stay at 16 KiB. More formats still need RTL and tests. |
-| 6 | Add more hosts and a fuller host model | RTL | Done in part: 16 hosts, real cache data and a tested RV64I+M core. Still to do: attach the core to chip hosts and add privileged features and an MMU. |
+| 6 | Add more hosts and a fuller host model | RTL | Done in part: 16 hosts, real cache data, a tested RV64I+M core and `rv64_core` attached to every chip host (`host_core_run`, `tb_chip_rv64`). Still to do: privileged features, interrupts, an MMU and letting the core drive chip hosts by default. |
 | 7 | Retry full-tile PnR on a larger x86 machine | Physical flow | Needs more memory and cores. Still uses placeholder data. |
 | 8 | Route a small multi-tile block | Physical flow | Needs a new floorplan, top-level routing and more compute. |
 | 9 | Full-chip physical design with a real PDK | Physical flow | Needs a real PDK, real macro views, foundry decks and much more compute. |

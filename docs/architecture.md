@@ -110,9 +110,11 @@ order: east edge `y=1..GRID_Y`, bottom row `x=GRID_X+1..0`, then top corners
 `(0,0)` and `(GRID_X+1,0)`. Host 0 is at `(GRID_X+1,1)` and host 1 is at
 `(GRID_X+1,2)`. With `NHOSTS=16` on the 8x8 or larger cell grid, the hosts
 form four clusters of four, matching the full Blackhole chip host count.
-The clean-room chip grid hosts are cache and NoC models. The optional
-`rv64_host` wrapper attaches the RV64 core to the cache model; chip grid
-hosts do not attach `rv64_core` yet.
+The clean-room chip grid hosts are cache and NoC models with `rv64_core`
+attached to every host. The `host_core_run` input bit selects the host
+request source: 1 lets the core run from reset through the host cache
+hierarchy, 0 holds the core in reset and keeps the external `host_req`
+request port active.
 
 `GRID_EXTRA_X` adds empty cell columns on the east edge. With
 `GRID_EXTRA_X=1`, `GRID_X=14`, `GRID_Y=10`, `XW=5`, `YW=4`, the grid is
@@ -151,8 +153,16 @@ of less than 8 bytes read the word, merge the bytes and write the word.
 `tb/tb_rv64_host.v` runs `firmware/rv64_host_prog.hex` and checks the
 results and the cache counters: cold fetches miss L1I/L2/L3, loop fetches
 hit L1I, and a jump to two far lines in the same L1I set evicts line 0 so
-the return fetch to address 8 misses L1I and hits L2. The chip grid still
-uses `big_riscv_host` (cache and NoC model) without the core attached.
+the return fetch to address 8 misses L1I and hits L2. In `chip_top`, each
+host cell has `rv64_core` next to `big_riscv_host`. With
+`host_core_run`=1 the core runs from reset and drives the cache hierarchy,
+the external `host_req` port stays idle, and the host NoC endpoint keeps
+working. With `host_core_run`=0 the core stays in reset and the external
+`host_req`/`host_rsp` port drives the caches, so the existing chip tests
+keep their direct cache tests. `tb/tb_chip_rv64.v` sets `host_core_run`=1
+on both hosts of the 2x2 tile grid, runs `firmware/rv64_host_prog.hex`,
+and checks register results, backing memory data and L1I/L1D/L2/L3 hits
+and misses.
 
 Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
 `firmware/chip_src_n1.hex`, `firmware/chip_sink_n1.hex`,

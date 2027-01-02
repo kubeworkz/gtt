@@ -41,6 +41,9 @@ module chip_top #(
     input  wire [NHOSTS*64-1:0]      host_req_wdata,
     output wire [NHOSTS-1:0]         host_rsp_valid,
     output wire [NHOSTS*64-1:0]      host_rsp_rdata,
+    // host core run enable: 1 = rv64_core drives the host cache hierarchy,
+    // 0 = the external host_req/host_rsp port drives it (core held in reset)
+    input  wire [NHOSTS-1:0]         host_core_run,
     // host model packet transmit ports: NHOSTS hosts
     input  wire [NHOSTS-1:0]         host_noc_tx_valid,
     output wire [NHOSTS-1:0]         host_noc_tx_ready,
@@ -221,16 +224,46 @@ module chip_top #(
                             .noc_tx_ready(ep_tx_ready)
                         );
                     end else if (KIND == KIND_HOST) begin : g_host
-                        big_riscv_host #(.ADDR_W(64), .XW(XW), .YW(YW)) u_host (
+                        // Each chip host has the RV64 core attached. The
+                        // host_core_run bit selects the request source:
+                        //   1: rv64_core fetches and loads/stores through the
+                        //      host cache hierarchy; external req/rsp idle
+                        //   0: external host_req/host_rsp drives the caches;
+                        //      the core stays in reset
+                        wire core_req_valid, core_req_ifetch, core_req_we;
+                        wire [63:0] core_req_addr, core_req_wdata;
+                        wire core_ready;
+                        wire host_ready;
+                        wire host_rsp_valid_i;
+                        wire [63:0] host_rsp_rdata_i;
+                        wire core_halted_i;
+
+                        rv64_core u_core (
+                            .clk(clk), .rst(rst | ~host_core_run[HIDX]),
+                            .req_valid(core_req_valid), .req_ready(core_ready),
+                            .req_ifetch(core_req_ifetch), .req_we(core_req_we),
+                            .req_addr(core_req_addr), .req_wdata(core_req_wdata),
+                            .rsp_valid(host_core_run[HIDX] && host_rsp_valid_i),
+                            .rsp_rdata(host_rsp_rdata_i),
+                            .halted(core_halted_i)
+                        );
+
+                        big_riscv_host #(.ADDR_W(64), .MEM_AW(13),
+                                         .XW(XW), .YW(YW)) u_host (
                             .clk(clk), .rst(rst),
-                            .req_valid(host_req_valid[HIDX]),
-                            .req_ready(host_req_ready[HIDX]),
-                            .req_ifetch(host_req_ifetch[HIDX]),
-                            .req_we(host_req_we[HIDX]),
-                            .req_addr(host_req_addr[HIDX*64 +: 64]),
-                            .req_wdata(host_req_wdata[HIDX*64 +: 64]),
-                            .rsp_valid(host_rsp_valid[HIDX]),
-                            .rsp_rdata(host_rsp_rdata[HIDX*64 +: 64]),
+                            .req_valid(host_core_run[HIDX] ? core_req_valid
+                                                           : host_req_valid[HIDX]),
+                            .req_ready(host_ready),
+                            .req_ifetch(host_core_run[HIDX] ? core_req_ifetch
+                                                            : host_req_ifetch[HIDX]),
+                            .req_we(host_core_run[HIDX] ? core_req_we
+                                                        : host_req_we[HIDX]),
+                            .req_addr(host_core_run[HIDX] ? core_req_addr
+                                                          : host_req_addr[HIDX*64 +: 64]),
+                            .req_wdata(host_core_run[HIDX] ? core_req_wdata
+                                                           : host_req_wdata[HIDX*64 +: 64]),
+                            .rsp_valid(host_rsp_valid_i),
+                            .rsp_rdata(host_rsp_rdata_i),
                             .noc_rx_valid(ep_rx_valid), .noc_rx_flit(ep_rx_flit),
                             .noc_rx_ready(ep_rx_ready),
                             .noc_tx_valid(ep_tx_valid), .noc_tx_flit(ep_tx_flit),
@@ -244,6 +277,13 @@ module chip_top #(
                             .l2_hits(), .l2_misses(), .l3_hits(), .l3_misses(),
                             .noc_rx_count(), .noc_last_payload()
                         );
+
+                        assign core_ready   = host_core_run[HIDX] ? host_ready : 1'b0;
+                        assign host_req_ready[HIDX] = host_core_run[HIDX] ? 1'b0
+                                                                         : host_ready;
+                        assign host_rsp_valid[HIDX] = host_core_run[HIDX] ? 1'b0
+                                                                         : host_rsp_valid_i;
+                        assign host_rsp_rdata[HIDX*64 +: 64] = host_rsp_rdata_i;
                     end else begin : g_empty
                         assign ep_tx_valid = 1'b0;
                         assign ep_tx_flit  = {FLIT_W{1'b0}};

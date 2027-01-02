@@ -52,7 +52,8 @@ module tb_chip;
         .host_noc_tx_ready(host_noc_tx_ready),
         .host_noc_tx_dst(host_noc_tx_dst),
         .host_noc_tx_payload(host_noc_tx_payload),
-        .host_noc_tx_last(host_noc_tx_last)
+        .host_noc_tx_last(host_noc_tx_last),
+        .host_core_run(2'b00)
     );
 
     wire [4:0] src_stage  = dut.g_row[1].g_col[2].g_tile.u_tile.u_ctrl.stage;

@@ -58,7 +58,8 @@ module tb_chip_blackhole;
         .host_noc_tx_ready(host_noc_tx_ready),
         .host_noc_tx_dst(host_noc_tx_dst),
         .host_noc_tx_payload(host_noc_tx_payload),
-        .host_noc_tx_last(host_noc_tx_last)
+        .host_noc_tx_last(host_noc_tx_last),
+        .host_core_run({NHOSTS{1'b0}})
     );
 
     // ------------------------------------------------------- firmware load
