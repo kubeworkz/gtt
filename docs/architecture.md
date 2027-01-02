@@ -175,6 +175,10 @@ The phase-1 image uses the SoC command page at `0x4000_0000`; the test sets
 in the host backing memory (`HOST_MEM_AW=14`). The low memory page keeps its
 addresses, so code and the mapped SoC page do not overlap. The test checks
 the final registers, the mapped command word, the status word at `0xB300`,
+and L1I/L1D/L2/L3 accesses. `tb/tb_chip_grx930_phase2.v` uses the same
+host memory map and runs the unchanged phase-2 image
+`firmware/grx930_phase2_fw.hex`. It checks the phase-2 registers, the four
+result mask/count word pairs at `0x300..0x31F`, the status word at `0xB300`,
 and L1I/L1D/L2/L3 accesses.
 
 Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
