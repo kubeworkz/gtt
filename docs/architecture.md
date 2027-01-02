@@ -162,7 +162,12 @@ working. With `host_core_run`=0 the core stays in reset and the external
 keep their direct cache tests. `tb/tb_chip_rv64.v` sets `host_core_run`=1
 on both hosts of the 2x2 tile grid, runs `firmware/rv64_host_prog.hex`,
 and checks register results, backing memory data and L1I/L1D/L2/L3 hits
-and misses.
+and misses. `tb/tb_chip_grx930.v` runs the unchanged grx930 C930 boot image
+`firmware/grx930_boot.hex` on both hosts. The image reads a boot handoff
+vector from `0x4000_0FF4`; the test puts the vector in host word 510 and an
+EBREAK stop stub at `0x1000`, then checks the boot registers and that
+instruction fetches and the boot vector load use L1I/L1D/L2/L3. The image
+is from `/home/ubuntu/vx/grx930/c930/sw/boot.hex` on the server.
 
 Chip firmware (`firmware/chip_src.hex`, `firmware/chip_sink.hex`,
 `firmware/chip_src_n1.hex`, `firmware/chip_sink_n1.hex`,
